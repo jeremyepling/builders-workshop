@@ -587,8 +587,9 @@ final class PalettePlaytest {
         });
         else test.frame("palette-search-clipped", image -> {
             int x = target[0], y = target[1], divider = target[2];
+            // The tile border extends one pixel left of the footer rule.
             if (!BrushPlaytest.gray(image, x, divider - 1, 0x39)
-                    || !BrushPlaytest.gray(image, x, divider, 0x47)
+                    || !BrushPlaytest.gray(image, x + 1, divider, 0x47)
                     || !BrushPlaytest.gray(image, x, divider + 1, 0x20)) return false;
             for (int i = x + 1; i < x + 17; i++)
                 if (!BrushPlaytest.gray(image, i, y + 4, 0x39) && !BrushPlaytest.gray(image, i, y + 4, 0x20)) return true;

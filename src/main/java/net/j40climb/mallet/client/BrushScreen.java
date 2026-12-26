@@ -737,7 +737,7 @@ final class BrushScreen extends Screen {
             g.fill(x + inset, y + inset, x + width - inset, y + height - inset, 0xff000000 | block.tone().rgb());
         }
         boolean searching = !searchText().isBlank();
-        g.enableScissor(EDGE, BrushLayout.gridTop(colors.rows()), RIGHT, gridBottom());
+        g.enableScissor(BrushLayout.GRID_LEFT, BrushLayout.gridTop(colors.rows()), RIGHT, gridBottom());
         if (searching) searchResults(g, colors);
         else hueGrid(g, colors);
         g.disableScissor();
