@@ -142,7 +142,8 @@ public final class BrushPlaytest {
             return ++ticks[0] >= 4;
         });
         cancelPreview("cancel the initial Patches preview");
-        client("release the initial selection", mc -> screen(mc) == null && BrushTerrain.current() == null);
+        client("release the initial selection", mc -> screen(mc) == null && BrushClient.selection() == null
+                && BrushTerrain.current() == null);
         var controls = new ControlsPlaytest(this);
         controls.steps();
         if (Files.exists(game.resolve("controls-only"))) return;
@@ -315,8 +316,23 @@ public final class BrushPlaytest {
 
     void minimize() {
         client("close the sidebar without dropping the selection", mc -> {
-            require(PlaytestInput.press(editor(mc), InputConstants.KEY_ESCAPE), "Ignored Escape");
-            require(screen(mc) == null && BrushTerrain.current() != null, "Escape lost the selection");
+            var sidebar = editor(mc);
+            var selection = BrushClient.selection();
+            int count = WorkshopTarget.selectedCount();
+            if (selection == null || count == 0 || !selection.equals(sidebar.preview())) return false;
+            require(PlaytestInput.press(sidebar, InputConstants.KEY_ESCAPE), "Ignored Escape");
+            require(screen(mc) == null && BrushClient.selection() == selection && WorkshopTarget.selectedCount() == count,
+                    "Escape lost or changed selection " + selection.id());
+            var terrain = BrushTerrain.current();
+            int visible = 0;
+            for (var entry : selection.blocks().entrySet()) {
+                var point = entry.getKey();
+                if (selection.blocked().contains(point)) continue;
+                require(terrain != null && terrain.get(BlockPos.asLong(point.x(), point.y(), point.z()))
+                        == WorkshopStates.decode(entry.getValue()), "Escape changed the rendered preview at " + point);
+                visible++;
+            }
+            require((terrain == null ? 0 : terrain.size()) == visible, "Escape left unexpected rendered preview cells");
             return true;
         });
     }
