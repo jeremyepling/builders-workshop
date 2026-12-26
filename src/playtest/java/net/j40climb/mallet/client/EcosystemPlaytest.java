@@ -50,13 +50,13 @@ final class EcosystemPlaytest {
             return true;
         });
         test.chooseSolidPaint();
-        test.openPreview();
+        test.openFreshRedPaintPreview();
         test.minimize();
         pressJ("Paintbrush");
         test.client("J reopened Block & Brush's locked preview", BrushPlaytest::preview);
         rejectStaleEdit();
 
-        test.openPreview();
+        test.openFreshRedPaintPreview();
         test.minimize();
         if (wands) wandsControls();
         select(hotbar.indexOf(HAMMER));
@@ -80,7 +80,7 @@ final class EcosystemPlaytest {
             return true;
         });
         wheel("paintbrush", "wheel.block_and_brush.paint", "paintbrush · paint");
-        test.openPreview();
+        test.openFreshRedPaintPreview();
         test.applyAndUndo();
         test.server("ecosystem complete", player -> {
             require(walkable(player.getInventory().getItem(hotbar.indexOf(HAMMER))), "Block & Brush inputs changed Hammer's mining shape");

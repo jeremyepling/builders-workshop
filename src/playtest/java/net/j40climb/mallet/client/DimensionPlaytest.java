@@ -96,7 +96,7 @@ final class DimensionPlaytest {
             arrive(destination, "paintbrush", TARGET);
         }
         interruptedSelections();
-        openBrush();
+        openBrush(true);
         test.client("refuse a delayed earlier revision without closing the new editor", mc -> {
             var fresh = ((BrushScreen) screen(mc)).preview();
             require(fresh.settings().mode().equals("paint") && fresh.settings().seed() == PRESET,
@@ -260,14 +260,34 @@ final class DimensionPlaytest {
     }
 
     private void openBrush() {
+        openBrush(false);
+    }
+
+    private void openBrush(boolean loadSaved) {
         test.client("travel left no previous selection to edit or confirm", mc -> {
             require(BrushClient.selection() == null && !BrushClient.ready(), "Old stroke survived travel");
             return true;
         });
         test.openEditor();
+        test.client("J samples fresh white Paint even with red stock and earlier previews", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            var sampled = editor.preview();
+            require(sampled.id() > revision && sampled.settings().mode().equals("paint")
+                    && sampled.settings().paletteStrip().equals(List.of("minecraft:white_wool")) && editor.pinned(0)
+                    && sampled.blocks().isEmpty(), "Fresh selection reused an earlier treatment: " + sampled);
+            return true;
+        });
+        if (loadSaved) {
+            test.click("open All saved with the single reconnected preset", 45, 193);
+            test.click("explicitly load the saved red Paint treatment", 45, 233);
+        } else {
+            test.swatch("open the white Paint swatch after travel", 0);
+            test.chooseSwatch("minecraft:red_wool");
+        }
         test.client("receive a new one-block stroke with no carried revision", mc -> {
             if (!(screen(mc) instanceof BrushScreen editor)) return false;
             var preview = editor.preview();
+            if (!preview.settings().paletteStrip().equals(List.of("minecraft:red_wool"))) return false;
             require(preview.id() > revision && preview.label().startsWith("Surface") && preview.blocks().size() == 1 && preview.message().isEmpty()
                             && BrushTerrain.current() != null && BrushTerrain.current().containsKey(TARGET.asLong()),
                     "Wrong brush selection after travel: " + preview);

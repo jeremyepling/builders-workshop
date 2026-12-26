@@ -253,6 +253,21 @@ public final class BrushPlaytest {
         client("receive all 20 preview blocks and the Survival cost", BrushPlaytest::preview);
     }
 
+    void openFreshRedPaintPreview() {
+        openEditor();
+        client("J samples the white surface before selecting payable red wool", mc -> {
+            var screen = editor(mc);
+            var sampled = screen.preview();
+            require(sampled.settings().mode().equals("paint") && sampled.settings().paletteStrip().equals(List.of(WHITE))
+                    && sampled.blocks().isEmpty() && sampled.costs().isEmpty() && screen.pinned(0),
+                    "Expected fresh white Paint before choosing red: " + sampled);
+            return true;
+        });
+        swatch("open the freshly sampled white Paint swatch", 0);
+        chooseSwatch(RED);
+        client("receive the explicit red preview and the Survival cost", BrushPlaytest::preview);
+    }
+
     private void retryFirstEdit() {
         server("deny building before the first brush request", p -> {
             p.setGameMode(GameType.ADVENTURE);

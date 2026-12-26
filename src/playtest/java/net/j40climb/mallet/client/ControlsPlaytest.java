@@ -186,7 +186,7 @@ final class ControlsPlaytest {
         private double startX, startY, startZ;
 
         void steps() {
-            test.openPreview();
+            test.openFreshRedPaintPreview();
             test.client("rebind strafe right to G and walk toward the preview with W", mc -> {
                 // The outline pass only acknowledges world clicks after the editor closes.
                 if (!mc.player.onGround()) return false;
