@@ -954,17 +954,16 @@ final class PalettePlaytest {
         test.server("changing the base left the brush and world unchanged", p -> checkMemory(p, patches));
     }
 
-    // Read the reference sprites independently of sidebar layout. Each 16x16
-    // face starts at x7 on Home, Edit and Saved at GUI scale two.
+    // The same logical 16x16 sprites appear on Home, Edit and All saved.
     private boolean stoneStrip(NativeImage image, int centerY) {
-        if (image.getWidth() != 1280 || image.getHeight() != 720) return false;
+        double scale = 2 * BrushLayout.scale(image.getWidth() / 2, image.getHeight() / 2);
         for (int slot = 0; slot < stoneFaces.length; slot++) {
             int left = 7 + 18 * slot;
             for (int i = 0; i < 256; i++) {
-                // Home and Edit may draw the endpoint pin over the top-right seven texels.
+                // The pin badges can cover the upper-right corner of either endpoint.
                 if ((slot == 0 || slot == 6) && i % 16 >= 9 && i / 16 < 7) continue;
-                int x = 2 * (left + i % 16) + 1;
-                int y = 2 * (centerY - 8 + i / 16) + 1;
+                int x = (int) ((left + i % 16 + .5) * scale);
+                int y = (int) ((centerY - 8 + i / 16 + .5) * scale);
                 if ((PlaytestFrame.pixel(image, x, y) & 0xffffff) != (stoneFaces[slot][i] & 0xffffff)) return false;
             }
         }
@@ -1340,7 +1339,7 @@ final class PalettePlaytest {
         });
         openPalettes();
         test.frame("palette-missing-swatch", image -> BrushPlaytest.subpage(image)
-                && savedRowInk(image, 0, 7, 23) && stoneStrip(image, allSavedRowY(2)));
+                && missingSavedGlyph(image) && stoneStrip(image, allSavedRowY(2)));
         test.client("try to load the unavailable saved palette", mc -> {
             var editor = (BrushScreen) screen(mc);
             PlaytestInput.click(editor, 15 * editor.scale(), allSavedRowY(0) * editor.scale());
@@ -1369,6 +1368,17 @@ final class PalettePlaytest {
         var colors = PaletteBuilder.generate("minecraft:" + start, "minecraft:" + end, 7,
                 0, Map.of(), Set.of(), true);
         return BrushSettings.defaults("gradient", colors, seed).withColors(colors);
+    }
+
+    private static boolean missingSavedGlyph(NativeImage image) {
+        int center = allSavedRowY(0);
+        int red = 0;
+        for (int y = center - 7; y <= center + 7; y++) {
+            for (int x = 7; x < 23; x++) {
+                if (sidebarPixel(image, x, y) == 0xff9898) red++;
+            }
+        }
+        return red >= 5;
     }
 
     private static boolean savedRowInk(NativeImage image, int row, int left, int right) {
