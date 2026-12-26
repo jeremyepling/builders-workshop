@@ -2656,6 +2656,7 @@ final class PalettePlaytest {
         revision("the restored row matches the live treatment but changes its pin controls", next -> samePreview(preview, next));
         test.client("the loaded row has the exact alternate pin mask", mc -> {
             checkAutomaticPins((BrushScreen) screen(mc), 3);
+            PlaytestInput.move(mc, 300, 150);
             return true;
         });
         test.frame("palette-saved-pin-identity-loaded", image -> BrushPlaytest.home(image)
