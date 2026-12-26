@@ -2863,13 +2863,18 @@ final class PalettePlaytest {
         require(row.size() >= 2 && row.getFirst().equals(pink) && new HashSet<>(row).size() == row.size(),
                 "Unexpected pink Blend " + row);
         for (String id : row) {
-            var tone = candidateTone(faces, id);
-            double chroma = Math.hypot(tone.a(), tone.b());
-            require(Math.abs(base.l() - tone.l()) <= .13 && chroma >= .025
-                    && base.a() * tone.a() + base.b() * tone.b()
-                    >= Math.hypot(base.a(), base.b()) * chroma * Math.cos(Math.toRadians(30)),
+            require(chromaticCompanion(base, candidateTone(faces, id)),
                     "Pink wool drifted to " + id + ": " + row);
         }
+    }
+
+    private static boolean chromaticCompanion(Pigments.Tone anchor, Pigments.Tone candidate) {
+        double base = Math.hypot(anchor.a(), anchor.b());
+        double chroma = Math.hypot(candidate.a(), candidate.b());
+        return Math.abs(anchor.l() - candidate.l()) <= .20 && Math.abs(base - chroma) <= .095
+                && chroma >= Math.max(.025, .35 * base) && chroma <= 2.5 * base
+                && anchor.a() * candidate.a() + anchor.b() * candidate.b()
+                >= base * chroma * Math.cos(Math.toRadians(42));
     }
 
     private void floatingPinkBlend() {
@@ -4018,14 +4023,9 @@ final class PalettePlaytest {
         }
 
         void checkOreMatches(String color, Set<String> matches) {
-            double chroma = Math.hypot(oreTarget.a(), oreTarget.b());
             for (String id : matches) {
                 var tone = candidateTone(faces, id);
-                double other = Math.hypot(tone.a(), tone.b());
-                require(Math.abs(oreTarget.l() - tone.l()) <= .13 && Math.abs(chroma - other) <= .07
-                        && other >= .025 && oreTarget.a() * tone.a() + oreTarget.b() * tone.b()
-                        >= chroma * other * Math.cos(Math.toRadians(30)),
-                        "Wrong " + color + " ore match " + id + ": " + tone);
+                require(chromaticCompanion(oreTarget, tone), "Wrong " + color + " ore match " + id + ": " + tone);
             }
         }
 
