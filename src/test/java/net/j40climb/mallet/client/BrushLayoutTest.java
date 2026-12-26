@@ -31,7 +31,7 @@ class BrushLayoutTest {
     void allSidebarRowsUseTheSameSquareIncludingHoverActions() {
         assertEquals(18, BrushLayout.TILE);
         assertEquals(16, BrushLayout.SPRITE);
-        for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.WORKING_TOP, BrushLayout.ACTIONS_TOP,
+        for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.STOPS_TOP, BrushLayout.WORKING_TOP, BrushLayout.ACTIONS_TOP,
                 BrushLayout.LOCKS_TOP + 1, 47)) {
             var tile = BrushLayout.cell(0, top);
             assertEquals(BrushLayout.EDGE, tile.x());
@@ -141,13 +141,15 @@ class BrushLayoutTest {
     }
 
     @Test
-    void colorShuffleNeedsAFreeShadeBetweenAnchorsAndPins() {
+    void shuffleCanChangeAutomaticSlotsOnEitherSideOfAChosenBlock() {
         var palette = new BrushPalette(new BrushDraft(BrushSettings.defaults("gradient", List.of(
                 "minecraft:stone", "minecraft:andesite", "minecraft:diorite"), 1)));
         assertTrue(BrushLayout.canShuffleColors(palette));
         palette.toggle(1);
         assertTrue(BrushLayout.canShuffleColors(palette));
         palette.toggle(2);
+        assertTrue(BrushLayout.canShuffleColors(palette));
+        palette.toggle(0);
         assertFalse(BrushLayout.canShuffleColors(palette));
         palette.toggle(1);
         assertTrue(BrushLayout.canShuffleColors(palette));

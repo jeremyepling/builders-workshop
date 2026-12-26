@@ -13,6 +13,54 @@ import static org.junit.jupiter.api.Assertions.*;
 class BrushPaletteTest {
     private static final String LIGHT = "minecraft:calcite", DARK = "minecraft:tuff";
 
+    @Test void oneStopFillsBothSidesAndTwoStopsInterpolateEvenInBlend() {
+        var faces = new Pigments.Faces() {};
+        var draft = new BrushDraft(BrushSettings.defaults("texture", java.util.Collections.nCopies(7, "minecraft:red_wool"), 81));
+        var palette = new BrushPalette(draft);
+        palette.pattern(draft, BrushPattern.BLEND);
+        palette.setStop(draft, 3, "minecraft:stone", BrushColor.MAIN, Set.of(), true, faces);
+        assertEquals(7, draft.mix.size());
+        assertFalse(draft.mix.contains("minecraft:red_wool"));
+        assertEquals("minecraft:stone", draft.mix.get(3));
+        assertNotEquals(draft.mix.get(2), draft.mix.get(4));
+        palette.setStop(draft, 1, LIGHT, BrushColor.MAIN, Set.of(), true, faces);
+        palette.setStop(draft, 5, DARK, BrushColor.MAIN, Set.of(), true, faces);
+        assertEquals(Map.of(1, LIGHT, 3, "minecraft:stone", 5, DARK), palette.locked);
+        assertEquals(LIGHT, draft.mix.get(1));
+        assertEquals("minecraft:stone", draft.mix.get(3));
+        assertEquals(DARK, draft.mix.get(5));
+        assertEquals(BrushPattern.BLEND, BrushPattern.of(draft));
+        assertEquals(81, draft.seed);
+        palette.clearStop(draft, 3, Set.of(), true, faces);
+        assertEquals(PaletteBuilder.generate(LIGHT, DARK, 5, 0, Map.of(), Set.of(), true),
+                draft.mix.subList(1, 6));
+        assertTrue(Pigments.lightness(draft.mix.getFirst()) > Pigments.lightness(draft.mix.getLast()));
+        var entry = new net.j40climb.mallet.brush.BrushPreset(draft.settings(), palette.controls());
+        var restored = BrushPalette.restore(entry, false);
+        assertTrue(palette.sameControls(restored));
+        assertEquals(palette.colors, restored.colors);
+    }
+
+    @Test void automaticSlotsRespectSparseStockAndNeverMoveOrDropPins() {
+        var draft = new BrushDraft(BrushSettings.defaults("texture", List.of(LIGHT, DARK, LIGHT, DARK, LIGHT), 24));
+        var palette = new BrushPalette(draft);
+        var stock = Set.of(LIGHT, DARK, "minecraft:stone", "minecraft:andesite");
+        var faces = new Pigments.Faces() {
+            @Override public boolean supported(String item) { return !item.equals("minecraft:stone"); }
+            @Override public boolean included(String id) { return !id.equals("minecraft:andesite"); }
+        };
+        palette.inventory = true;
+        palette.setStop(draft, 1, DARK, BrushColor.MAIN, stock, false, faces);
+        palette.setStop(draft, 3, LIGHT, BrushColor.MAIN, stock, false, faces);
+        assertEquals(List.of(DARK, DARK, LIGHT, LIGHT, LIGHT), draft.mix);
+        palette.setStop(draft, 3, DARK, BrushColor.MAIN, stock, false, faces);
+        assertEquals(java.util.Collections.nCopies(5, DARK), draft.mix);
+        palette.clearStop(draft, 1, stock, false, faces);
+        palette.clearStop(draft, 3, stock, false, faces);
+        assertTrue(palette.locked.isEmpty());
+        assertEquals(java.util.Collections.nCopies(5, DARK), draft.mix);
+    }
+
     @Test void everyPatternPreservesTheWorkingColorsAndLayoutSeedUntilShuffled() {
         var draft = new BrushDraft(BrushSettings.defaults("texture", List.of(DARK, LIGHT), 101));
         var palette = new BrushPalette(draft);
@@ -24,7 +72,7 @@ class BrushPaletteTest {
         }
     }
 
-    @Test void shufflePreservesTheBaseManualPinsAndNoiseAndBackReplaysDeterministically() {
+    @Test void shufflePreservesManualPinsAndNoiseAndBackReplaysDeterministically() {
         var faces = new Pigments.Faces() {};
         for (var pattern : List.of(BrushPattern.BLEND, BrushPattern.GRADIENT, BrushPattern.GROUND)) {
             var draft = new BrushDraft(BrushSettings.defaults("texture", List.of("minecraft:stone"), 222));
@@ -37,7 +85,7 @@ class BrushPaletteTest {
             assertTrue(palette.shuffle(draft, Set.of(), true, faces));
             assertNotEquals(before.mix(), draft.mix);
             assertEquals(222, draft.seed);
-            assertEquals(before.mix().getFirst(), draft.mix.getFirst());
+            assertEquals(before.mix().size(), draft.mix.size());
             assertEquals(LIGHT, draft.mix.get(1));
             assertEquals(LIGHT, palette.locked.get(1));
             assertEquals(pattern, BrushPattern.of(draft));

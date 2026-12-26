@@ -1,6 +1,7 @@
 package net.j40climb.mallet.brush;
 
 import java.util.*;
+import java.util.function.IntFunction;
 import net.j40climb.mallet.brush.Pigments.Tone;
 
 /** Builds palettes from visible client faces or the server preview catalog. */
@@ -47,16 +48,55 @@ public final class PaletteBuilder {
         ramp[steps - 1] = end;
         for (int i = 1; i < steps; i++) if (ramp[i] == null) ramp[i] = locked.get(i);
 
-        var candidates = candidates(start, available, creative, faces);
+        fillGradient(ramp, 0, steps - 1, candidates(start, available, creative, faces),
+                new Controls(colorShift, seed, faces, style), range, curve);
+        return List.of(ramp);
+    }
+
+    /** Explicit stops override the pattern's usual palette scheme. Rank the ends once per shuffle. */
+    public static IntFunction<List<String>> anchored(int size, Map<Integer, String> stops, Set<String> available,
+                                                     boolean creative, Pigments.Faces faces) {
+        if (size < 1 || size > BrushSettings.MAX_MIX || stops.isEmpty())
+            throw new IllegalArgumentException("Invalid palette stops");
+        int first = Collections.min(stops.keySet()), last = Collections.max(stops.keySet());
+        if (first < 0 || last >= size) throw new IllegalArgumentException("Stop outside the palette");
+        var template = new String[size];
+        stops.forEach((slot, id) -> template[slot] = id);
+        String from = template[first], to = template[last];
+        var inside = last - first + 1 > stops.size() ? candidates(from, available, creative, faces) : List.<String>of();
+        var left = first > 0 || first == last ? blend(from, stops, available, creative, faces) : null;
+        var right = last < size - 1 && last != first ? blend(to, stops, available, creative, faces) : null;
+        return seed -> {
+            var ramp = template.clone();
+            if (first != last)
+                fillGradient(ramp, first, last, inside, new Controls(1, seed, faces, Style.TONAL), 1, Curve.SMOOTH);
+            // A single stop uses one pool for both sides, so its neighbors do not mirror each other.
+            Iterator<String> before = left == null ? Collections.emptyIterator() : left.choices(seed);
+            Iterator<String> after = right == null ? before : right.choices(seed);
+            for (int distance = 1; first >= distance || last + distance < size; distance++) {
+                if (first >= distance) ramp[first - distance] = before.hasNext() ? before.next() : from;
+                if (last + distance < size) ramp[last + distance] = after.hasNext() ? after.next() : to;
+            }
+            return List.of(ramp);
+        };
+    }
+
+    private static void fillGradient(String[] ramp, int first, int last, List<String> candidates,
+                                     Controls controls, int range, Curve curve) {
+        var faces = controls.faces;
         var used = new HashSet<Integer>();
         for (String id : ramp) if (id != null) {
             used.add(tone(id, faces).rgb());
         }
 
-        var controls = new Controls(colorShift, seed, faces, style);
-        int left = 0;
-        for (int right = 1; right < steps; right++) {
-            if (ramp[right] == null && right < steps - 1) continue;
+        int left = first;
+        for (int right = first + 1; right <= last; right++) {
+            if (ramp[right] == null && right < last) continue;
+            if (ramp[left].equals(ramp[right])) {
+                Arrays.fill(ramp, left + 1, right, ramp[left]);
+                left = right;
+                continue;
+            }
             Tone from = tone(ramp[left], faces);
             if (ramp[right] == null) {
                 double span = .16 + .16 * range;
@@ -89,7 +129,6 @@ public final class PaletteBuilder {
             }));
             left = right;
         }
-        return List.of(ramp);
     }
 
     // OKLab hue is unreliable near gray. Stay in a narrow neutral band there. On colored
@@ -157,20 +196,22 @@ public final class PaletteBuilder {
     }
 
     public record Blend(String anchor, Map<Integer,String> locked, List<List<String>> pool) {
-        public List<String> roll(int steps, int seed) {
+        private Iterator<String> choices(int seed) {
             var options = new ArrayList<>(pool);
             var random = new SplittableRandom(seed);
             if (seed != 0) Collections.shuffle(options, random);
+            return options.stream().map(matches -> matches.get(seed == 0 ? 0 : random.nextInt(matches.size()))).iterator();
+        }
+
+        public List<String> roll(int steps, int seed) {
+            var options = choices(seed);
             var colors = new ArrayList<String>();
             colors.add(anchor);
             int lastPin = locked.isEmpty() ? 0 : Collections.max(locked.keySet());
-            int next = 0;
             for (int i = 1; i < steps; i++) {
                 if (locked.containsKey(i)) colors.add(locked.get(i));
-                else if (next < options.size()) {
-                    var matches = options.get(next++);
-                    colors.add(matches.get(seed == 0 ? 0 : random.nextInt(matches.size())));
-                } else if (i < lastPin) colors.add(anchor);
+                else if (options.hasNext()) colors.add(options.next());
+                else if (i < lastPin) colors.add(anchor);
                 else break;
             }
             return List.copyOf(colors);

@@ -12,8 +12,8 @@ final class BrushLayout {
     static final int TILE = 18, SPRITE = TILE - 2, GRID_WIDTH = TILE * BrushSettings.MAX_MIX;
     static final int LOCK_LEFT = EDGE - 1, LOCK_RIGHT = EDGE + GRID_WIDTH + 1;
     static final int PATTERN_TOP = 42, PALETTE_TOP = 68;
-    static final int WORKING_TOP = 92, ACTIONS_TOP = 117;
-    static final int LOCKS_TOP = 162, ROW_HEIGHT = TILE + 2, ROW_STEP = ROW_HEIGHT + 2;
+    static final int STOPS_TOP = 92, WORKING_TOP = STOPS_TOP + TILE, ACTIONS_TOP = WORKING_TOP + TILE + 7;
+    static final int LOCKS_TOP = ACTIONS_TOP + 45, ROW_HEIGHT = TILE + 2, ROW_STEP = ROW_HEIGHT + 2;
 
     /** One logical click target. The one-pixel inset belongs to the tile even without a frame. */
     record Square(int x, int y) {
@@ -121,8 +121,6 @@ final class BrushLayout {
     }
 
     static boolean canShuffleColors(BrushPalette palette) {
-        // The base occupies slot zero. The remaining slots can each be pinned.
-        for (int i = 1; i < palette.steps; i++) if (!palette.locked.containsKey(i)) return true;
-        return false;
+        return palette.locked.isEmpty() ? palette.steps > 1 : palette.locked.size() < palette.colors.size();
     }
 }

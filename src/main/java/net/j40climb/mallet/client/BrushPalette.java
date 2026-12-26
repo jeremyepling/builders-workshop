@@ -70,7 +70,7 @@ final class BrushPalette {
     }
 
     BrushColor.Pick pick() {
-        return pick.forEndpoints(anchor(true), anchor(false));
+        return locked.containsValue(pick.face()) ? pick : pick.forEndpoints(anchor(true), anchor(false));
     }
 
     void startWith(String id, BrushColor color) {
@@ -85,6 +85,27 @@ final class BrushPalette {
 
     boolean changesSlot(int index, String id, BrushColor color) {
         return !id.equals(locked.get(index)) || index == 0 && pick().forFace(id) != color;
+    }
+
+    /** The upper row edits stops and regenerates every automatic slot at the displayed size. */
+    void setStop(BrushDraft draft, int index, String id, BrushColor color,
+                 Set<String> available, boolean creative, Pigments.Faces faces) {
+        locked.put(index, id);
+        if (index == 0 || locked.size() == 1) start = id;
+        pick = new BrushColor.Pick(id, color);
+        regenerateStops(draft, colors.size(), available, creative, faces);
+    }
+
+    void clearStop(BrushDraft draft, int index, Set<String> available, boolean creative, Pigments.Faces faces) {
+        locked.remove(index);
+        // With no remaining reference, keep the displayed colors until the next choice or shuffle.
+        if (!locked.isEmpty() && (!inventory || !available.isEmpty()))
+            regenerateStops(draft, colors.size(), available, creative, faces);
+    }
+
+    private void regenerateStops(BrushDraft draft, int size, Set<String> available, boolean creative, Pigments.Faces faces) {
+        var generator = PaletteBuilder.anchored(size, locked, available, creative, pick().matching(faces));
+        choose(draft, seed, generator.apply(seed));
     }
 
     // The hue browser targets exactly one slot. Reusing a block here must
@@ -182,7 +203,7 @@ final class BrushPalette {
         if (inventory && available.isEmpty()) return false;
         String base = anchor(true);
         boolean included = eligible(base, creative, faces);
-        if (locked.containsKey(0) || included) {
+        if (!locked.isEmpty() || included) {
             // Inventory-only can become empty after filtering, even though the raw
             // stock map still has items. Do not collapse a preview to a repeated base.
             return !inventory || included && available.contains(Pigments.swatch(base)) && faces.supported(Pigments.swatch(base))
@@ -215,7 +236,8 @@ final class BrushPalette {
             return true;
         }
         if (!BrushLayout.canShuffleColors(this)) return false;
-        boolean blend = scheme == PaletteBuilder.Scheme.BLEND;
+        var stops = locked.isEmpty() ? null : PaletteBuilder.anchored(colors.size(), locked, available, creative, faces);
+        boolean blend = stops == null && scheme == PaletteBuilder.Scheme.BLEND;
         var matches = blend ? PaletteBuilder.blend(anchor(true), locked, available, creative, faces) : null;
         var current = Set.copyOf(colors);
         List<String> reordered = null;
@@ -223,12 +245,13 @@ final class BrushPalette {
         for (int i = 1; i <= 16; i++) {
             int attempt = seed + i;
             String target = anchor(false);
-            if (!blend && target == null && goal.mode.equals("weather")) {
+            if (stops == null && !blend && target == null && goal.mode.equals("weather")) {
                 boolean moss = goal == BrushPattern.GROUND && (attempt & 1) == 1;
                 target = PaletteBuilder.weatherEnd(anchor(true), available, creative, faces, moss, attempt);
                 if (moss && target == null) continue;
             }
-            var next = blend ? matches.roll(steps, attempt) : roll(attempt, available, creative, faces, target);
+            var next = stops != null ? stops.apply(attempt)
+                    : blend ? matches.roll(steps, attempt) : roll(attempt, available, creative, faces, target);
             if (next.size() < 2 || next.equals(colors)) continue;
             if (!Set.copyOf(next).equals(current)) {
                 choose(draft, attempt, next);
@@ -271,6 +294,10 @@ final class BrushPalette {
     }
 
     void generate(BrushDraft draft, Set<String> available, boolean creative, Pigments.Faces faces) {
-        choose(draft, seed, roll(seed, available, creative, pick().matching(faces), anchor(false)));
+        if (locked.isEmpty() || colors.isEmpty()) {
+            choose(draft, seed, roll(seed, available, creative, pick().matching(faces), anchor(false)));
+        } else {
+            regenerateStops(draft, steps, available, creative, faces);
+        }
     }
 }
