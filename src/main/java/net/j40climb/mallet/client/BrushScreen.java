@@ -32,6 +32,8 @@ import net.minecraft.network.chat.Component;
 /** A non-pausing sidebar. Closing it leaves the selection locked. */
 final class BrushScreen extends Screen {
     private static final int EDGE = BrushLayout.EDGE, WIDTH = BrushLayout.WIDTH - EDGE * 2, RIGHT = EDGE + WIDTH;
+    // Both header toolbars count slots from the right, including hidden controls.
+    private static final int SHUFFLE_SLOT = 2, TOGGLE_SLOT = 1, UNDO_SLOT = 0;
     private static final int PANEL = 0xff202020, LINE = 0xff474747, FACE = 0xff393939, HOVER = 0xff525252;
     private static final int ACCENT = 0xff8de3cc;
     private static final int TEXT = 0xfff5f5f5, QUIET = 0xffbcbcbc, RED = 0xffff9898;
@@ -272,15 +274,15 @@ final class BrushScreen extends Screen {
         int top = BrushLayout.PATTERN_HEADER;
         text(g, label("pattern"), EDGE, top + 5, TEXT);
         boolean toggle = current != BrushPattern.RANDOM && current != BrushPattern.SOLID;
-        if (toggle && icon(g, command(top, 2), draft.smooth ? BrushIcon.SMOOTH : BrushIcon.GRAIN,
+        boolean shuffle = current == BrushPattern.RANDOM || current == BrushPattern.BLEND
+                || current == BrushPattern.PATCHES || toggle && !draft.smooth;
+        if (shuffle && icon(g, command(top, SHUFFLE_SLOT), BrushIcon.SHUFFLE,
+                awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.seed++) : null))
+            tip = label(draft.smooth && toggle ? "shuffle_layout" : "shuffle_noise");
+        if (toggle && icon(g, command(top, TOGGLE_SLOT), draft.smooth ? BrushIcon.SMOOTH : BrushIcon.GRAIN,
                 awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.smooth = !draft.smooth) : null,
                 draft.smooth ? 0 : ACCENT))
             tip = label(draft.smooth ? "noise_off" : "noise_on");
-        boolean shuffle = current == BrushPattern.RANDOM || current == BrushPattern.BLEND
-                || current == BrushPattern.PATCHES || toggle && !draft.smooth;
-        if (shuffle && icon(g, command(top, 1), BrushIcon.SHUFFLE,
-                awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.seed++) : null))
-            tip = label(draft.smooth && toggle ? "shuffle_layout" : "shuffle_noise");
         undo(g, top, Section.PATTERN);
         for (BrushPattern goal : BrushPattern.STRIP) {
             var tile = cell(goal.ordinal(), BrushLayout.PATTERN_TOP);
@@ -295,7 +297,7 @@ final class BrushScreen extends Screen {
 
     private void undo(GuiGraphicsExtractor g, int top, Section section) {
         boolean ready = awaiting == 0 && !rows.comparing() && history.hasPrevious(section);
-        if (icon(g, command(top, 0), BrushIcon.UNDO,
+        if (icon(g, command(top, UNDO_SLOT), BrushIcon.UNDO,
                 ready ? () -> restore(history.previous(section, draft, palette)) : null))
             tip = label(section == Section.PATTERN ? "undo_pattern" : "undo_palette");
     }
@@ -304,14 +306,14 @@ final class BrushScreen extends Screen {
         int top = BrushLayout.PALETTE_HEADER;
         text(g, label("palette"), EDGE, top + 5, TEXT);
         boolean canRoll = !emptyInventory() && BrushLayout.canShuffleColors(palette);
-        if (icon(g, command(top, 2), BrushIcon.SHUFFLE, awaiting == 0 && canRoll ? this::shuffleColors : null))
+        if (icon(g, command(top, SHUFFLE_SLOT), BrushIcon.SHUFFLE, awaiting == 0 && canRoll ? this::shuffleColors : null))
             tip = label(canRoll ? "shuffle_palette" : emptyInventory() ? "palette_empty" : "no_free_shades");
-        undo(g, top, Section.PALETTE);
-        var filter = command(top, 1);
+        var filter = command(top, TOGGLE_SLOT);
         boolean enabled = transparentBlocks();
         if (icon(g, filter, BrushIcon.TRANSPARENT, awaiting == 0 ? this::toggleTransparent : null,
                 enabled ? ACCENT : 0))
             tip = label(enabled ? "transparent_on" : "transparent_off") + "\n" + label("transparent_hint");
+        undo(g, top, Section.PALETTE);
     }
 
     private void slotBackground(GuiGraphicsExtractor g, Square tile, boolean hover) {

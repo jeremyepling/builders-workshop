@@ -1,6 +1,7 @@
 package net.j40climb.mallet.client;
 
-import static net.j40climb.mallet.client.BrushPlaytest.NOISE_X;
+import static net.j40climb.mallet.client.BrushPlaytest.NOISE_TOGGLE_X;
+import static net.j40climb.mallet.client.BrushPlaytest.PATTERN_Y;
 import static net.j40climb.mallet.client.BrushPlaytest.SHUFFLE_Y;
 import static net.j40climb.mallet.client.BrushPlaytest.SHUFFLE_X;
 import static net.j40climb.mallet.client.BrushPlaytest.require;
@@ -331,8 +332,8 @@ final class PalettePlaytest {
     private static boolean sameShuffleIcons(NativeImage image) {
         int ink = 0;
         for (int y = -4; y < 4; y++) for (int x = -4; x < 4; x++) {
-            int palette = sidebarPixel(image, 127 + x, 77 + y);
-            if (palette != sidebarPixel(image, 145 + x, 32 + y)) return false;
+            int palette = sidebarPixel(image, SHUFFLE_X + x, SHUFFLE_Y + y);
+            if (palette != sidebarPixel(image, SHUFFLE_X + x, PATTERN_Y + y)) return false;
             if (palette == 0xf5f5f5) ink++;
         }
         return ink > 5;
@@ -341,6 +342,15 @@ final class PalettePlaytest {
     private static boolean savedStar(NativeImage image, int ink) {
         return sidebarPixel(image, 161, 146) == 0x202020 && sidebarPixel(image, 165, 149) == ink
                 && sidebarPixel(image, 163, 146) == ink && sidebarPixel(image, 159, 149) == ink;
+    }
+
+    private static boolean blankPatternCommand(NativeImage image, int center) {
+        for (int y = PATTERN_Y - 4; y < PATTERN_Y + 4; y++) {
+            for (int x = center - 4; x < center + 4; x++) {
+                if (!BrushPlaytest.gray(image, x, y, 0x20)) return false;
+            }
+        }
+        return true;
     }
 
     private void previewSlotHover() {
@@ -828,7 +838,22 @@ final class PalettePlaytest {
                 PlaytestInput.move(mc, 300, 150);
                 return true;
             });
-            if (name.equals("flat")) test.frame("palette-solid-home", BrushPlaytest::home);
+            if (name.equals("flat") || name.equals("random")) {
+                boolean solid = name.equals("flat");
+                test.frame(solid ? "palette-solid-home" : "palette-random-pattern-commands",
+                        image -> BrushPlaytest.home(image) && blankPatternCommand(image, NOISE_TOGGLE_X)
+                                && (solid ? blankPatternCommand(image, SHUFFLE_X) : sameShuffleIcons(image)));
+                test.client(name + " rejects unavailable Pattern commands", mc -> {
+                    var editor = (BrushScreen) screen(mc);
+                    double y = PATTERN_Y * editor.scale();
+                    require(!PlaytestInput.click(editor, NOISE_TOGGLE_X * editor.scale(), y),
+                            name + " accepted a Noise toggle");
+                    if (solid) require(!PlaytestInput.click(editor, SHUFFLE_X * editor.scale(), y),
+                            "Solid accepted Pattern Shuffle");
+                    require(editor.preview().equals(preview), "An unavailable command changed the preview");
+                    return true;
+                });
+            }
             if (name.equals("ground")) {
                 clearFeedback();
                 test.frame("palette-ground-home", image -> BrushPlaytest.home(image)
@@ -1943,7 +1968,7 @@ final class PalettePlaytest {
                 verifyTerrain(next);
             });
             if (pattern.equals("ground")) {
-                test.click("change only the noise after the Ground shuffle", NOISE_X, BrushPlaytest.NOISE_Y);
+                test.click("change only the noise after the Ground shuffle", SHUFFLE_X, PATTERN_Y);
                 revision("Ground noise changes the placement seed without changing its palette", next -> {
                     require(next.settings().seed() != preview.settings().seed()
                             && next.settings().paletteStrip().equals(shuffled) && next.settings().pattern().equals("ground"),
@@ -2022,7 +2047,7 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-patches-noise-on", image -> patchesNoiseFrame(image, true));
-        test.click("turn Noise off in Patches", 127, BrushPlaytest.NOISE_Y);
+        test.click("turn Noise off in Patches", NOISE_TOGGLE_X, PATTERN_Y);
         revision("Noise off changes the patch layout without changing palette or seed", next -> {
             var before = noisy[0].settings();
             var tuning = before.tuning();
@@ -2034,7 +2059,7 @@ final class PalettePlaytest {
             verifyTerrain(next);
         });
         test.frame("palette-patches-noise-off", image -> patchesNoiseFrame(image, false));
-        test.click("shuffle the patch layout with Noise off", NOISE_X, BrushPlaytest.NOISE_Y);
+        test.click("shuffle the patch layout with Noise off", SHUFFLE_X, PATTERN_Y);
         revision("shuffle moves the patches while Noise remains off", next -> {
             var before = smooth[0].settings();
             var expected = new BrushSettings(before.mode(), before.pattern(), before.mix(), before.darker(), before.intensity(),
@@ -2066,10 +2091,12 @@ final class PalettePlaytest {
     }
 
     private static boolean patchesNoiseFrame(NativeImage image, boolean enabled) {
-        if (!BrushPlaytest.home(image) || !BrushPlaytest.mint(image, 23, 51)) return false;
+        if (!BrushPlaytest.home(image) || !BrushPlaytest.mint(image, 23, 51) || !sameShuffleIcons(image)) return false;
         int ink = 0;
-        for (int y = 28; y < 36; y++) for (int x = 123; x < 131; x++) {
-            if (enabled ? BrushPlaytest.mint(image, x, y) : BrushPlaytest.gray(image, x, y, 0xf5)) ink++;
+        for (int y = PATTERN_Y - 4; y < PATTERN_Y + 4; y++) {
+            for (int x = NOISE_TOGGLE_X - 4; x < NOISE_TOGGLE_X + 4; x++) {
+                if (enabled ? BrushPlaytest.mint(image, x, y) : BrushPlaytest.gray(image, x, y, 0xf5)) ink++;
+            }
         }
         return ink > 2;
     }
@@ -2463,7 +2490,7 @@ final class PalettePlaytest {
     }
 
     private void shuffleSavedNoise() {
-        test.click("shuffle the current layout only", NOISE_X, BrushPlaytest.NOISE_Y);
+        test.click("shuffle the current layout only", SHUFFLE_X, PATTERN_Y);
         revision("noise changes only the seed and actual placement", next -> {
             var prior = preview.settings();
             var expected = new BrushSettings(prior.mode(), prior.pattern(), prior.mix(), prior.darker(), prior.intensity(),
@@ -2522,7 +2549,7 @@ final class PalettePlaytest {
         });
         test.previous("undo the reference shuffle");
         revision("recover snapshot A", next -> samePreview(snapshots.getFirst(), next));
-        test.click("change only the noise before saving B", NOISE_X, BrushPlaytest.NOISE_Y);
+        test.click("change only the noise before saving B", SHUFFLE_X, PATTERN_Y);
         revision("B differs in noise but has the same visible strip", next -> {
             require(next.settings().mix().equals(preview.settings().mix())
                     && next.settings().seed() != preview.settings().seed() && !next.blocks().equals(preview.blocks()),

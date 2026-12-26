@@ -54,8 +54,8 @@ public final class BrushPlaytest {
     private static final Identifier BRUSH = Identifier.fromNamespaceAndPath(ToolItem.MOD_ID, "paintbrush");
     private static final String RED = "minecraft:red_wool", WHITE = "minecraft:white_wool", BLUE = "minecraft:blue_wool";
     static final BlockPos AIM = new BlockPos(7, 102, 4);
-    static final int SHUFFLE_X = 127, NOISE_X = 145, SAVE_X = 163;
-    static final int SHUFFLE_Y = 77, NOISE_Y = 32, SAVED_Y = 150;
+    static final int SHUFFLE_X = 127, NOISE_TOGGLE_X = 145, SAVE_X = 163;
+    static final int SHUFFLE_Y = 77, PATTERN_Y = 32, SAVED_Y = 150;
     static final int WORKING_Y = BrushLayout.WORKING_TOP + BrushLayout.TILE / 2;
     static final int AUTOMATIC_Y = 101, TRANSPARENT_X = 145;
     private static BrushPlaytest active;
@@ -743,7 +743,7 @@ public final class BrushPlaytest {
     void back(String name) { click(name, cellCenter(0), 33); }
     void previous(String name) { click(name, 163, SHUFFLE_Y); }
 
-    void undoPattern(String name) { click(name, 163, NOISE_Y); }
+    void undoPattern(String name) { click(name, 163, PATTERN_Y); }
 
     void returnToDraft(String name) { click(name, 145, SAVED_Y); }
     void apply(String name) { click(name, 123, -13); }
