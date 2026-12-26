@@ -29,6 +29,7 @@ import net.j40climb.mallet.brush.BrushColor;
 import net.j40climb.mallet.brush.BrushPreset;
 import net.j40climb.mallet.brush.BrushPreview;
 import net.j40climb.mallet.brush.BrushSettings;
+import net.j40climb.mallet.brush.ColorMatch;
 import net.j40climb.mallet.brush.PaletteBuilder;
 import net.j40climb.mallet.brush.Pigments;
 import net.j40climb.mallet.edit.Plan.Point;
@@ -122,7 +123,8 @@ final class PalettePlaytest {
         test.client("Palette Builder complete", mc -> screen(mc) == null && BrushTerrain.current() == null);
     }
 
-    private record SpriteSnapshot(SwatchSprite contents, NativeImage image, SwatchSample sample) {}
+    private record SpriteSnapshot(SwatchSprite contents, NativeImage image, SwatchSample sample,
+                                  int frameWidth, int frameHeight) {}
 
     private static final class AtlasReload {
         private final Map<String, SpriteSnapshot> initial = new HashMap<>();
@@ -130,8 +132,30 @@ final class PalettePlaytest {
 
         boolean before(Minecraft mc) {
             if (PlaytestWorld.loading(mc)) return false;
-            for (String block : List.of("prismarine", "oak_leaves")) initial.put(block, read(mc, block));
+            for (String block : List.of("prismarine", "oak_leaves", "oak_planks")) initial.put(block, read(mc, block));
+            var opaque = initial.get("oak_planks");
+            require(!opaque.sample().transparent() && opaque.frameWidth() == opaque.image().getWidth()
+                    && opaque.frameHeight() == opaque.image().getHeight(), "Need a static opaque sprite for the edge scan");
+            double expected = opaqueEdgeRms(opaque.image());
+            require(expected > 0 && Math.abs(expected - opaque.sample().edgeContrast()) < 1e-12,
+                    "Sprite edge contrast differs from an independent neighbor scan: " + opaque.sample().edgeContrast()
+                            + " versus " + expected);
             return true;
+        }
+
+        private static double opaqueEdgeRms(NativeImage image) {
+            int width = image.getWidth(), height = image.getHeight();
+            var tones = new Pigments.Tone[height][width];
+            for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+                tones[y][x] = Pigments.Tone.of(PlaytestFrame.pixel(image, x, y) & 0xffffff);
+            }
+            double squared = 0;
+            for (int y = 0; y < height; y++) for (int x = 0; x < width - 1; x++)
+                squared += ColorMatch.squared(tones[y][x], tones[y][x + 1]);
+            for (int y = 0; y < height - 1; y++) for (int x = 0; x < width; x++)
+                squared += ColorMatch.squared(tones[y][x], tones[y + 1][x]);
+            long pairs = (long) (width - 1) * height + (long) width * (height - 1);
+            return Math.sqrt(squared / pairs);
         }
 
         boolean reload(Minecraft mc) {
@@ -168,11 +192,16 @@ final class PalettePlaytest {
             require(sample != null && sample == sprite.workshop$metadata(), "Missing or unstable metadata for " + id);
             var image = sprite.workshop$originalImage();
             long area = (long) image.getWidth() * image.getHeight();
-            require(area > 0 && sample.pixelCount() == area, "Incomplete sprite measurement for " + id + ": " + sample);
+            require(area > 0 && sample.pixelCount() == area && validEdgeContrast(sample.edgeContrast()),
+                    "Invalid sprite measurement for " + id + ": " + sample);
             if (block.equals("prismarine"))
                 require(area > (long) contents.width() * contents.height(), "Expected animated prismarine sheet");
-            return new SpriteSnapshot(sprite, image, sample);
+            return new SpriteSnapshot(sprite, image, sample, contents.width(), contents.height());
         }
+    }
+
+    private static boolean validEdgeContrast(double edge) {
+        return Double.isFinite(edge) && edge >= 0;
     }
 
     private static Iterable<BlockPos> wall() {
@@ -3097,13 +3126,14 @@ final class PalettePlaytest {
         /*int tint = mc.getBlockColors().getColor(state, null, null, 0);
         *///?}
         // Apply the inventory tint to the actual leaf pixels, independently of the swatch cache.
-        var expected = SwatchSample.measure(sprite.image().getWidth(), sprite.image().getHeight(), (x, y) -> {
-            int pixel = PlaytestFrame.pixel(sprite.image(), x, y);
-            int tinted = pixel & 0xff000000;
-            for (int shift = 0; shift <= 16; shift += 8)
-                tinted |= Math.round((pixel >> shift & 255) * (tint >> shift & 255) / 255f) << shift;
-            return tinted;
-        });
+        var expected = SwatchSample.measure(sprite.image().getWidth(), sprite.image().getHeight(),
+                sprite.frameWidth(), sprite.frameHeight(), (x, y) -> {
+                    int pixel = PlaytestFrame.pixel(sprite.image(), x, y);
+                    int tinted = pixel & 0xff000000;
+                    for (int shift = 0; shift <= 16; shift += 8)
+                        tinted |= Math.round((pixel >> shift & 255) * (tint >> shift & 255) / 255f) << shift;
+                    return tinted;
+                });
         require(faces.metadata(oak) == sprite.sample() && !expected.average().equals(sprite.sample().average())
                 && expected.equals(faces.measured(oak)), "Oak foliage lost its inventory tint or changed the raw sprite");
         for (String id : List.of(oak, "minecraft:oak_stairs", "minecraft:oak_slab", "minecraft:prismarine_wall")) {
@@ -3592,7 +3622,7 @@ final class PalettePlaytest {
             require(edge == 172 && maxWidth - minWidth <= 1, "Hue columns did not evenly span x6 through x171");
             var otherFaces = new SwatchFace(preview);
             var primary = new HashMap<Integer, Set<String>>();
-            boolean colorVaries = false, lightnessVaries = false;
+            boolean colorVaries = false, lightnessVaries = false, rawEdgesVary = false, effectiveEdgesVary = false;
             String base = editor.colorBase();
             for (String id : Pigments.suggestions(base, Set.of(), Pigments.shape(base), true, faces)) {
                 int group = editor.colorGroup(id);
@@ -3605,17 +3635,23 @@ final class PalettePlaytest {
                 primary.computeIfAbsent(group, k -> new HashSet<>()).add(id);
                 var sample = faces.metadata(id);
                 double color = sample.colorVariance(), lightness = sample.lightnessVariance();
+                double rawEdge = sample.edgeContrast(), effectiveEdge = faces.measured(id).edgeContrast();
                 require(sample == faces.metadata(id), "Sprite metadata was not cached for " + id);
                 require(sample == otherFaces.metadata(id), "Sprite metadata was not shared across swatches for " + id);
                 require(sample.pixelCount() > 0 && Double.isFinite(color) && color >= 0
-                        && Double.isFinite(lightness) && lightness >= 0,
+                        && Double.isFinite(lightness) && lightness >= 0
+                        && validEdgeContrast(rawEdge) && validEdgeContrast(effectiveEdge),
                         "Invalid sprite measurements for " + id + ": " + sample);
                 colorVaries |= color > 0;
                 lightnessVaries |= lightness > 0;
-                LogUtils.getLogger().info("Color face {} rgb {} pixelCount {} colorVariance {} lightnessVariance {} contrast {}",
-                        id, faces.tone(id).rgb() & 0xffffff, sample.pixelCount(), color, lightness, faces.contrast(id));
+                rawEdgesVary |= rawEdge > 0;
+                effectiveEdgesVary |= effectiveEdge > 0;
+                LogUtils.getLogger().info("Color face {} rgb {} pixelCount {} colorVariance {} lightnessVariance {} contrast {} "
+                                + "edgeContrast {} rawEdgeContrast {}", id, faces.tone(id).rgb() & 0xffffff,
+                        sample.pixelCount(), color, lightness, faces.contrast(id), effectiveEdge, rawEdge);
             }
             require(colorVaries && lightnessVaries, "Expected both color and lightness variation across the atlas");
+            require(rawEdgesVary && effectiveEdgesVary, "Expected nonzero raw and effective edge contrast across the atlas");
             require(primary.values().stream().flatMap(Set::stream).collect(java.util.stream.Collectors.toSet())
                     .equals(supportedFaces), "Primary atlas faces and full-block picker differ");
             var white = primary.getOrDefault(editor.colorGroup("minecraft:white_wool"), Set.of());

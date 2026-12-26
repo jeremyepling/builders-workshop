@@ -18,7 +18,9 @@ abstract class SpriteContentsMixin implements SwatchSprite {
     @Override public SwatchSample workshop$metadata() { return workshop$sample; }
 
     @Override public SwatchSample workshop$measure() {
-        workshop$sample = SwatchSample.measure(originalImage.getWidth(), originalImage.getHeight(), this::workshop$pixel);
+        var sprite = (SpriteContents) (Object) this;
+        workshop$sample = SwatchSample.measure(originalImage.getWidth(), originalImage.getHeight(),
+                sprite.width(), sprite.height(), this::workshop$pixel);
         return workshop$sample;
     }
 }

@@ -170,9 +170,11 @@ final class SwatchFace implements Pigments.Faces {
         }
         var pixels = new SwatchSample.Histogram();
         variants.forEach((face, probability) -> {
-            var data = (SwatchSprite) face.sprite().contents();
+            var sprite = face.sprite().contents();
+            var data = (SwatchSprite) sprite;
             var image = data.workshop$originalImage();
-            pixels.add(image.getWidth(), image.getHeight(), data::workshop$pixel, tint(id, face), probability);
+            pixels.add(image.getWidth(), image.getHeight(), sprite.width(), sprite.height(),
+                    data::workshop$pixel, tint(id, face), probability);
         });
         return pixels.finish();
     }

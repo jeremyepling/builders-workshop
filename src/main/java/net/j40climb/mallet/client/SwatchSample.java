@@ -1,18 +1,20 @@
 package net.j40climb.mallet.client;
 
 import it.unimi.dsi.fastutil.ints.Int2DoubleOpenHashMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntBinaryOperator;
 import net.j40climb.mallet.brush.Pigments.Tone;
 import static net.j40climb.mallet.brush.ColorMatch.squared;
 
-/** Alpha-weighted OKLab population variances over the full source image, including all source frames. */
+/** Alpha-weighted OKLab measurements over every source pixel. Edges stay inside each frame. */
 public record SwatchSample(long pixelCount, double colorVariance, double lightnessVariance, List<Tone> components,
-                           Tone average, boolean visibleAverage, boolean transparent, boolean dominant) {
+                           Tone average, boolean visibleAverage, boolean transparent, boolean dominant,
+                           double edgeContrast) {
     SwatchSample(long pixelCount, double colorVariance, double lightnessVariance, List<Tone> components,
                  Tone average, boolean visibleAverage, boolean transparent) {
-        this(pixelCount, colorVariance, lightnessVariance, components, average, visibleAverage, transparent, false);
+        this(pixelCount, colorVariance, lightnessVariance, components, average, visibleAverage, transparent, false, 0);
     }
 
     SwatchSample(long pixelCount, double colorVariance, double lightnessVariance, List<Tone> components, Tone average) {
@@ -25,31 +27,64 @@ public record SwatchSample(long pixelCount, double colorVariance, double lightne
     private static final double MIN_ACCENT_SHARE = .02;
 
     public static SwatchSample measure(int width, int height, IntBinaryOperator argb) {
-        return new Histogram().add(width, height, argb, 0xffffff, 1).finish();
+        return measure(width, height, width, height, argb);
+    }
+
+    public static SwatchSample measure(int width, int height, int frameWidth, int frameHeight, IntBinaryOperator argb) {
+        return new Histogram().add(width, height, frameWidth, frameHeight, argb, 0xffffff, 1).finish();
     }
 
     /** Variant probability is independent of source resolution and number of frames. */
     static final class Histogram {
         private final Int2DoubleOpenHashMap counts = new Int2DoubleOpenHashMap();
+        private final Int2ObjectOpenHashMap<Tone> tones = new Int2ObjectOpenHashMap<>();
+        private double edgeSquares, edgeWeight;
         private long pixels;
         private boolean transparent;
 
         Histogram add(int width, int height, IntBinaryOperator argb, int tint, double probability) {
+            return add(width, height, width, height, argb, tint, probability);
+        }
+
+        Histogram add(int width, int height, int frameWidth, int frameHeight,
+                      IntBinaryOperator argb, int tint, double probability) {
             if (probability <= 0) return this;
+            if (frameWidth <= 0 || frameHeight <= 0 || width % frameWidth != 0 || height % frameHeight != 0)
+                throw new IllegalArgumentException("Invalid sprite frame dimensions");
             long area = (long) width * height;
             pixels += area;
             // Accumulate alpha as integers before normalizing to avoid rounding on repeated pixels.
             var weights = counts.isEmpty() ? counts : new Int2DoubleOpenHashMap();
+            // The row holds the previous pixel above x and the current pixel left of x.
+            // Normalize each variant by its possible pairs, independent of sprite resolution.
+            long pairs = 2 * area - area / frameWidth - area / frameHeight;
+            double pairWeight = pairs == 0 ? 0 : probability / pairs;
+            var row = new Tone[width];
+            var opacity = new int[width];
             for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
                 int pixel = argb.applyAsInt(x, y);
                 int alpha = pixel >>> 24;
                 if (alpha < 255) transparent = true;
-                if (alpha == 0) continue;
+                if (alpha == 0) {
+                    opacity[x] = 0;
+                    continue;
+                }
                 int rgb = pixel & 0xffffff;
                 if ((tint & 0xffffff) != 0xffffff)
                     rgb = multiply(pixel >> 16, tint >> 16) << 16 | multiply(pixel >> 8, tint >> 8) << 8
                             | multiply(pixel, tint);
                 weights.addTo(rgb, alpha);
+                var tone = tones.get(rgb);
+                if (tone == null) {
+                    tone = Tone.of(rgb);
+                    tones.put(rgb, tone);
+                }
+                if (x % frameWidth != 0 && opacity[x - 1] > 0)
+                    edge(tone, row[x - 1], pairWeight * Math.min(alpha, opacity[x - 1]));
+                if (y % frameHeight != 0 && opacity[x] > 0)
+                    edge(tone, row[x], pairWeight * Math.min(alpha, opacity[x]));
+                row[x] = tone;
+                opacity[x] = alpha;
             }
             for (var entry : weights.int2DoubleEntrySet()) {
                 double weight = probability * entry.getDoubleValue() / area;
@@ -59,12 +94,21 @@ public record SwatchSample(long pixelCount, double colorVariance, double lightne
             return this;
         }
 
+        private void edge(Tone first, Tone second, double weight) {
+            edgeSquares += weight * squared(first, second);
+            edgeWeight += weight;
+        }
+
         private static int multiply(int a, int b) { return ((a & 255) * (b & 255) + 127) / 255; }
 
-        SwatchSample finish() { return analyze(counts, pixels, transparent); }
+        SwatchSample finish() {
+            double rms = edgeWeight == 0 ? 0 : Math.sqrt(edgeSquares / edgeWeight);
+            return analyze(counts, tones, pixels, transparent, rms);
+        }
     }
 
-    private static SwatchSample analyze(Int2DoubleOpenHashMap counts, long pixels, boolean transparent) {
+    private static SwatchSample analyze(Int2DoubleOpenHashMap counts, Int2ObjectOpenHashMap<Tone> tones,
+                                        long pixels, boolean transparent, double edgeContrast) {
         if (counts.isEmpty()) return new SwatchSample(pixels, 0, 0, List.of(), null, true, transparent);
         var total = new Cluster();
         int[] keys = counts.keySet().toIntArray();
@@ -73,7 +117,7 @@ public record SwatchSample(long pixelCount, double colorVariance, double lightne
         var weights = new double[keys.length];
         double weight = 0, meanL = 0, meanA = 0, meanB = 0, lightness = 0, color = 0;
         for (int i = 0; i < keys.length; i++) {
-            Tone t = colors[i] = Tone.of(keys[i]);
+            Tone t = colors[i] = tones.get(keys[i]);
             double alpha = weights[i] = counts.get(keys[i]);
             total.add(t, alpha);
             // Weighted Welford update keeps color spread independent of brightness.
@@ -99,7 +143,7 @@ public record SwatchSample(long pixelCount, double colorVariance, double lightne
             if (dl * dl + da * da + db * db <= .035 * .035) near += weights[i];
         }
         return new SwatchSample(pixels, color / weight, lightness / weight, parts, average,
-                parts.isEmpty() || near >= .12 * weight, transparent, split.dominant());
+                parts.isEmpty() || near >= .12 * weight, transparent, split.dominant(), edgeContrast);
     }
 
     private record Split(List<Tone> colors, boolean dominant) {

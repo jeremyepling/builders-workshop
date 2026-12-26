@@ -26,6 +26,40 @@ class SwatchSampleTest {
         assertEquals(factor * red.l() * red.l(), sample.lightnessVariance(), 1e-15);
     }
 
+    @Test void neighborContrastDistinguishesEqualHistogramsAndIsRotationInvariant() {
+        var split = SwatchSample.measure(4, 4, (x,y) -> x < 2 ? 0xff000000 : 0xffffffff);
+        var rotated = SwatchSample.measure(4, 4, (x,y) -> y < 2 ? 0xff000000 : 0xffffffff);
+        var checker = SwatchSample.measure(4, 4, (x,y) -> (x + y) % 2 == 0 ? 0xff000000 : 0xffffffff);
+        assertEquals(split.average(), checker.average());
+        assertEquals(split.lightnessVariance(), checker.lightnessVariance());
+        assertEquals(split.edgeContrast(), rotated.edgeContrast(), 1e-12);
+        assertEquals(checker.edgeContrast() / Math.sqrt(6), split.edgeContrast(), 1e-12);
+        assertEquals(1, checker.edgeContrast(), 1e-6);
+        // An equal-lightness hue change is still a visible edge.
+        var hues = SwatchSample.measure(2, 1, (x,y) -> x == 0 ? 0xffff0000 : 0xff00a600);
+        assertTrue(hues.edgeContrast() > .3);
+    }
+
+    @Test void neighborContrastSkipsAnimationSeamsAndUnseenPixels() {
+        var frames = SwatchSample.measure(8, 6, 4, 3,
+                (x,y) -> (x / 4 + y / 3) % 2 == 0 ? 0xff000000 : 0xffffffff);
+        assertEquals(0, frames.edgeContrast());
+        assertEquals(48, frames.pixelCount());
+        var gap = SwatchSample.measure(3, 1, (x,y) -> new int[]{0xff000000, 0x00ff0000, 0xffffffff}[x]);
+        assertEquals(0, gap.edgeContrast());
+        var partial = SwatchSample.measure(3, 1, (x,y) -> new int[]{0x55ffffff, 0xff000000, 0xff000000}[x]);
+        assertEquals(.5, partial.edgeContrast(), 1e-6);
+        assertEquals(0, SwatchSample.measure(1, 1, (x,y) -> 0xff666666).edgeContrast());
+    }
+
+    @Test void neighborContrastUsesTintAndVariantProbabilityRegardlessOfResolution() {
+        var blended = new SwatchSample.Histogram()
+                .add(2, 1, (x,y) -> x == 0 ? 0xff000000 : 0xffffffff, 0x00ff00, .25)
+                .add(32, 32, (x,y) -> 0xff000000, 0xffffff, .75).finish();
+        var green = SwatchSample.measure(1, 2, (x,y) -> y == 0 ? 0xff000000 : 0xff00ff00);
+        assertEquals(.5 * green.edgeContrast(), blended.edgeContrast(), 1e-12);
+    }
+
     @Test void flatColorsAndUnseenPixelsHaveNoVariation() {
         assertEquals(new SwatchSample(256, 0, 0, List.of(), Tone.of(0x428c72)), SwatchSample.measure(16, 16, (x, y) -> 0xff428c72));
         assertEquals(new SwatchSample(2, 0, 0, List.of(), Tone.of(0x00ff00), true, true), SwatchSample.measure(2, 1, (x, y) -> x == 0 ? 0xff00ff00 : 0x00ff0000));
