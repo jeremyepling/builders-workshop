@@ -8,7 +8,6 @@ import net.j40climb.mallet.edit.*;
 import net.j40climb.mallet.storage.Materials;
 import net.j40climb.mallet.storage.PlayerMaterials;
 import net.minecraft.core.*;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.FallingBlock;
@@ -74,7 +73,7 @@ final class BrushService {
         ServerLevel level = player.level();
         var service = new BrushService(player,level,ToolItem.held(player),s);
         s.corner = null;
-        service.resolveMode(mode,true);
+        service.resolveMode(mode);
         BrushNetwork.preview(player,service.preview(false));
     }
 
@@ -91,28 +90,18 @@ final class BrushService {
         session.palettes.put(session.settings,session.automaticMix);
     }
 
-    private void resolveMode(String mode, boolean sampleSurface) {
+    // J, world clicks and Box share the same sampling rule. Only this selection owns colors.
+    private void resolveMode(String mode) {
         var cells = session.selection.cells();
-        Point anchor = cells.containsKey(session.anchor) ? session.anchor : cells.keySet().iterator().next();
-        session.anchor = anchor;
-        var source = cells.get(anchor);
-        var fallback = forMode(mode,source,sampleSurface);
-        initializeSample = !session.palettes.hasDraft(mode) && (sampleSurface || initializeSample);
-        setDraft(session.palettes.resolve(fallback,sampleSurface ? source.block() : null,
-                cells.values(),player.isCreative()));
-    }
-
-    private Draft forMode(String mode, Cell source, boolean sampleSurface) {
-        var recent = usable(MIXES.getOrDefault(session.brush,Map.of()).get(mode));
-        if (recent != null) return new Draft(recent,false);
-        var saved = usable(BrushMemory.read(session.brush,mode));
-        if (saved != null) return new Draft(saved,false);
-        if (sampleSurface)
-            return new Draft(BrushSettings.defaults(mode,List.of(Pigments.swatch(source.block())),level.getGameTime()),false);
-        var remembered = recall(source);
-        if (remembered != null && remembered.wheelMode().equals(mode) && player.getOffhandItem().isEmpty())
-            return new Draft(remembered,false);
-        return defaults(source,mode,false);
+        if (!cells.containsKey(session.anchor)) session.anchor = cells.keySet().iterator().next();
+        String clicked = cells.get(session.anchor).block();
+        initializeSample = !session.palettes.hasDraft(mode);
+        var controls = usable(MIXES.getOrDefault(session.brush,Map.of()).get(mode));
+        if (controls == null) controls = usable(BrushMemory.read(session.brush,mode));
+        if (controls == null)
+            controls = BrushSettings.defaults(mode,List.of(Pigments.swatch(clicked)),level.getGameTime());
+        setDraft(session.palettes.resolve(controls,clicked,cells.values(),player.isCreative()));
+        if (!initializeSample) session.requestPalette = false;
     }
 
     static void click(ServerPlayer player, BlockPos hit, Direction face) {
@@ -359,17 +348,11 @@ final class BrushService {
                 session.requestPalette = false;
                 return preview(action.equals("suggest_open"));
             }
-            case "load", "delete_mix", "keep_locked" -> {
+            case "load", "delete_mix" -> {
                 // An index can point to a different mix after another save. Match the exact entry.
                 var selected = request.settings();
                 if (request.id() != session.revision || selected == null) return preview(false);
                 var entry = new BrushPreset(selected,request.controls());
-                if (action.equals("keep_locked")) {
-                    // The lock can differ from the active preview. Persist it without changing
-                    // the draft, wheel mode or recent treatment for this selection.
-                    if (entry.controls() != null && WorkshopStates.unavailable(entry) == null) savePreset(entry);
-                    return preview(false);
-                }
                 if (action.equals("delete_mix")) {
                     if (BrushMemory.deleteMix(session.brush,entry)) {
                         var recent = MIXES.get(session.brush);
@@ -404,7 +387,7 @@ final class BrushService {
                     if (switching && !requested.tuning().ordered()
                             && requested.samePalette(before)) {
                         // The style picker sends the old mode's swatches. Resolve the destination first.
-                        resolveMode(mode,true);
+                        resolveMode(mode);
                         setDraft(editDraft(session.settings.withStyle(requested),false));
                     } else {
                         setDraft(editDraft(requested,action.equals("remix")));
@@ -454,18 +437,11 @@ final class BrushService {
         return usable(BrushMemory.read(player.getMainHandItem()));
     }
 
-    private Draft defaults(Cell c, String mode, boolean sample) {
+    private Draft sampleBlock(Cell c) {
         initializeSample = true;
-        String base = Pigments.sampleItem(c.block(), player.isCreative());
-        var offhand = player.getOffhandItem().getItem();
-        if (!sample && offhand instanceof BlockItem block) {
-            String id = BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
-            if (WorkshopStates.validSwatch(id)) base = id;
-        }
-        var settings = BrushSettings.defaults(mode,List.of(base),level.getGameTime());
-        return settings.wheelMode().equals("texture")
-                ? new Draft(settings.automaticPalette(player.isCreative()),true)
-                : new Draft(settings,false);
+        String base = Pigments.sampleItem(c.block(),player.isCreative());
+        var settings = BrushSettings.defaults("texture",List.of(base),level.getGameTime());
+        return new Draft(settings.automaticPalette(player.isCreative()),true);
     }
 
     private BrushPreview select(Request request, BrushSelection.Corner corner) {
@@ -511,12 +487,12 @@ final class BrushService {
             // Sampling another face changes the treatment, never the selected wall's anchor.
             if (session.anchor == null) session.anchor = p;
             var remembered = recall(c);
-            setDraft(remembered != null ? new Draft(remembered,false) : defaults(c,"texture",true));
+            setDraft(remembered != null ? new Draft(remembered,false) : sampleBlock(c));
             ToolItem.rememberMode(player,session.settings.wheelMode());
         } else if (!extending) {
             session.anchor = corner == null ? p : corner.point();
             session.palettes.clear();
-            resolveMode(mode,toggle);
+            resolveMode(mode);
         }
         return preview(request.action().equals("open") || request.action().equals("click"));
     }
@@ -608,7 +584,9 @@ final class BrushService {
     private BrushPreview preview(boolean open, BrushPreset loaded) {
         session.offers.clear();
         var support = paletteSupport();
-        if (session.automaticMix && session.settings.mix().stream().skip(1)
+        // Only filter newly generated suggestions. Extending a selection must keep the accepted
+        // palette even when a new target lacks support. The plan still validates placement.
+        if (session.requestPalette && session.settings.mix().stream().skip(1)
                 .anyMatch(id -> !support.allows(WorkshopStates.block(Pigments.swatch(id))))) {
             var stable = new HashSet<>(Pigments.catalog(player.isCreative(), BrushSettings.Shape.ALL));
             stable.removeIf(id -> !support.allows(WorkshopStates.block(id)));

@@ -5,6 +5,7 @@ import net.j40climb.mallet.brush.BrushPreset;
 
 /** Scrolling moves the window, never the selection or the live preview. */
 final class BrushPaletteList {
+    static final int RECENT = 4;
     static final int ROWS = 5;
     static final int TOP = 68, STRIDE = 30, HEIGHT = STRIDE * ROWS - 4;
     private final WheelSteps wheel = new WheelSteps();
@@ -35,6 +36,8 @@ final class BrushPaletteList {
     int first() { return first; }
     int end() { return Math.min(entries.size(), first + ROWS); }
     int size() { return entries.size(); }
+    int indexOf(BrushPreset entry) { return entry == null ? -1 : entries.indexOf(entry); }
+    int recentCount() { return Math.min(RECENT, size()); }
     BrushPreset get(int index) { return entries.get(index); }
 
     BrushPreset visibleSelection() {

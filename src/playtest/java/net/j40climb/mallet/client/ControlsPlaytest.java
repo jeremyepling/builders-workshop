@@ -691,8 +691,9 @@ final class ControlsPlaytest {
             test.client("aim at the restored first surface", mc -> aimed(mc, target)
                     && mc.level.getBlockState(target).is(PlaytestWorld.WHITE_WOOL));
             test.openEditor();
-            test.client("remember blue Paint after Undo despite the red offhand", mc ->
-                    BrushClient.selection().settings().mix().equals(List.of("minecraft:blue_wool")));
+            test.client("fresh J samples the restored white surface despite the earlier blue treatment and red offhand", mc ->
+                    BrushClient.selection().settings().mix().equals(List.of("minecraft:white_wool"))
+                            && ((BrushScreen) screen(mc)).pinned(0));
             chooseStockedRed();
             test.client("restore solid red", mc -> BrushClient.selection().settings().mix().equals(List.of("minecraft:red_wool")));
             test.minimize();

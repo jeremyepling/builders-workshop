@@ -53,12 +53,11 @@ public final class StrokePalettes {
                 .limit(BrushSettings.DEFAULT_MIX_SIZE).toList();
     }
 
-    public Draft resolve(Draft fallback, String clicked, Collection<Cell> cells, boolean creative) {
-        var controls = fallback.settings();
+    public Draft resolve(BrushSettings controls, String clicked, Collection<Cell> cells, boolean creative) {
         var mode = controls.wheelMode();
         var draft = drafts.get(mode);
         if (draft != null) return draft;
-        if (clicked == null) return fallback;
+        Objects.requireNonNull(clicked, "A fresh brush selection needs a sampled block");
         if (mode.equals("texture")) {
             var mix = palette(cells,clicked,creative);
             var sampled = controls.sampled(mix);

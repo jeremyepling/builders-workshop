@@ -41,6 +41,28 @@ class BrushPaletteTest {
         assertEquals(palette.colors, restored.colors);
     }
 
+    @Test void upperRowCanAddAnAutomaticOrChosenSlotWithoutMovingPins() {
+        var draft = new BrushDraft(BrushSettings.defaults("texture", List.of("minecraft:stone",LIGHT), 11));
+        var palette = new BrushPalette(draft);
+        var faces = new Pigments.Faces() {};
+        palette.toggle(0);
+        palette.appendAutomatic(draft, Set.of(), true, faces);
+        assertEquals(3, palette.steps);
+        assertEquals(List.of("minecraft:stone",LIGHT), draft.mix.subList(0, 2));
+        assertEquals(3, Set.copyOf(draft.mix).size());
+        assertEquals(Map.of(0,"minecraft:stone"), palette.locked);
+        palette.setStop(draft, 3, DARK, BrushColor.MAIN, Set.of(), true, faces);
+        assertEquals(4, palette.steps);
+        assertEquals(DARK, draft.mix.getLast());
+        palette.removeSlot(draft, 1);
+        assertEquals(Map.of(0,"minecraft:stone",2,DARK), palette.locked);
+        assertEquals(3, draft.mix.size());
+        assertEquals(11, draft.seed);
+        for (int i = 0; i < 10; i++) palette.appendAutomatic(draft, Set.of(), true, faces);
+        assertEquals(BrushSettings.MAX_MIX, draft.mix.size());
+        assertEquals(Map.of(0,"minecraft:stone",2,DARK), palette.locked);
+    }
+
     @Test void automaticSlotsRespectSparseStockAndNeverMoveOrDropPins() {
         var draft = new BrushDraft(BrushSettings.defaults("texture", List.of(LIGHT, DARK, LIGHT, DARK, LIGHT), 24));
         var palette = new BrushPalette(draft);
@@ -376,11 +398,11 @@ class BrushPaletteTest {
         assertEquals(ore, restored.locked.get(1));
         assertEquals(fresh.scheme, restored.scheme);
         assertEquals(gold, restored.pick().matching(faces).tone(ore));
-        rows.lock(draft, restored);
+        var saved = new net.j40climb.mallet.brush.BrushPreset(draft.settings(), restored.controls());
         restored.paintSlot(draft, 2, DARK, BrushColor.MAIN);
         restored.paintSlot(draft, 3, LIGHT, BrushColor.MAIN);
         assertEquals(4, restored.steps);
-        restored = rows.compare(0).palette();
+        restored = rows.compare(saved, false).palette();
         assertEquals(2, restored.steps);
         assertEquals(ore, restored.anchor(false));
         assertEquals(gold, restored.pick().matching(faces).tone(ore));

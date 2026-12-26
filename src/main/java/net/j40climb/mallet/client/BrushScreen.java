@@ -51,7 +51,6 @@ final class BrushScreen extends Screen {
     private EditBox search;
     private final Square clearQuery = new Square(RIGHT - TILE, BrushLayout.SEARCH_TOP - 1);
     private BrushSearch matches;
-    private int lockOffset;
     private boolean stockOnly;
     private final Set<KeyMapping> heldMovement = new HashSet<>();
     private boolean windowActive;
@@ -118,7 +117,6 @@ final class BrushScreen extends Screen {
             String start = WorkshopStates.materials().contains(source) ? source : draft.mix.getFirst();
             palette = rows.reopen(draft, start, !preview.creative());
             history.begin(draft, palette);
-            if (rows.comparing()) lockOffset = rows.selected();
         } else {
             palette.sync(draft);
             if (targetSlot >= palette.colors.size()) targetSlot = palette.colors.size() - 1;
@@ -333,27 +331,38 @@ final class BrushScreen extends Screen {
     }
 
     private void stopRow(GuiGraphicsExtractor g, int top, boolean editor) {
+        int end = palette.colors.size();
         for (int i = 0; i < BrushSettings.MAX_MIX; i++) {
             var tile = cell(i, top);
-            if (i >= palette.colors.size()) {
-                slotBackground(g, tile, false);
-                continue;
-            }
-            int slot = i;
+            boolean empty = i >= end;
+            int slot = Math.min(i, end);
             String pin = palette.locked.get(i);
+            Runnable right = null;
+            if (empty) {
+                if (!emptyInventory()) right = this::appendAutomatic;
+            } else if (pin != null) right = () -> clearStop(slot);
+            else if (end > 1) right = () -> removeSwatch(slot);
             boolean hover = square(tile, awaiting > 0 ? null : () -> {
                 if (editor) target(slot);
                 else openEditor(slot, true);
-            }, pin == null || awaiting > 0 ? null : () -> clearStop(slot));
+            }, awaiting > 0 ? null : right);
             if (pin == null) {
                 slotBackground(g, tile, hover);
-                center(g, "A", tile.centerX(), tile.centerY() - 4, hover ? TEXT : 0xffb8b8b8);
+                if (!empty) center(g, "A", tile.centerX(), tile.centerY() - 4, hover ? TEXT : 0xffb8b8b8);
             } else swatches.draw(g, pin, tile.iconX(), tile.iconY(), SPRITE);
             boolean selected = editor && targetSlot == i;
             if (selected || hover) outline(g, tile.x(), tile.y(), TILE, TILE, selected ? ACCENT : TEXT);
-            if (hover) tip = pin == null ? label("automatic_slot") + "\n" + label("choose_stop")
-                    : name(pin) + "\n" + label("edit_stop") + "\n" + label("clear_stop");
+            if (!hover) continue;
+            if (empty) tip = label("add_swatch") + (right == null ? "" : "\n" + label("add_automatic"));
+            else if (pin == null) tip = label("automatic_slot") + "\n" + label("choose_stop")
+                    + (right == null ? "" : "\n" + label("remove_swatch"));
+            else tip = name(pin) + "\n" + label("edit_stop") + "\n" + label("clear_stop");
         }
+    }
+
+    private void appendAutomatic() {
+        change(() -> palette.appendAutomatic(draft, available(), preview.creative(), swatches));
+        if (editingStops) target(palette.colors.size() - 1);
     }
 
     private void clearStop(int slot) {
@@ -378,69 +387,64 @@ final class BrushScreen extends Screen {
         update();
     }
 
-    private int lockCapacity() {
-        return Math.max(1, (panelHeight() - BrushLayout.FOOTER - BrushLayout.LOCKS_TOP) / BrushLayout.ROW_STEP);
-    }
-
-    private int lockedRows(GuiGraphicsExtractor g) {
-        int top = BrushLayout.LOCKS_TOP - 24;
-        int capacity = lockCapacity();
-        lockOffset = Math.clamp(lockOffset, 0, Math.max(0, rows.size() - capacity));
-        g.fill(EDGE, top, RIGHT, top + 1, LINE);
+    private int recentPalettes(GuiGraphicsExtractor g) {
+        syncSavedPalettes();
         int header = BrushLayout.LOCKS_HEADER;
-        text(g, label("locked_looks", rows.size()), EDGE, header + 5, TEXT);
-        boolean locked = rows.contains(draft.settings(), palette);
-        if (icon(g, command(header, 0), locked ? BrushIcon.LOCKED : BrushIcon.UNLOCKED,
-                locked || awaiting > 0 ? null : () -> {
-                    rows.lock(draft, palette);
-                    lockOffset = Math.max(0, rows.size() - lockCapacity());
-                })) tip = label(locked ? "already_locked" : "lock_hint");
+        g.fill(EDGE, header - 3, RIGHT, header - 2, LINE);
+        text(g, label("saved_heading"), EDGE, header + 5, TEXT);
+        var save = saveAction();
+        if (icon(g, command(header, 0), BrushIcon.STAR, save.click(), save.saved() ? 0xffffd36a : 0))
+            tip = label(save.hint());
         if (rows.comparing() && icon(g, command(header, 1), BrushIcon.BACK,
-                awaiting == 0 ? () -> showSnapshot(rows.compare(rows.selected())) : null)) tip = label("return_draft");
-        if (rows.size() > capacity) {
-            icon(g, command(header, 3), BrushIcon.LEFT, lockOffset == 0 ? null : () -> lockOffset--);
-            icon(g, command(header, 2), BrushIcon.RIGHT, lockOffset + capacity >= rows.size() ? null : () -> lockOffset++);
+                awaiting == 0 ? () -> compare(rows.selected()) : null)) tip = label("return_draft");
+        int y = BrushLayout.LOCKS_TOP;
+        for (int i = 0; i < savedList.recentCount(); i++, y += BrushLayout.ROW_STEP) recentRow(g, i, y);
+        String all = label("all_saved");
+        if (region(EDGE, y, WIDTH, TILE, awaiting == 0 ? () -> open("mixes") : null)) {
+            g.fill(EDGE, y, RIGHT, y + TILE, HOVER);
+            tip = label("mixes_hint");
         }
-        int visible = Math.min(capacity, rows.size() - lockOffset);
-        for (int i = 0; i < visible; i++) lockedRow(g, lockOffset + i, BrushLayout.LOCKS_TOP + i * BrushLayout.ROW_STEP);
-        return BrushLayout.LOCKS_TOP + visible * BrushLayout.ROW_STEP;
+        text(g, all, EDGE, y + 5, TEXT);
+        return y + TILE;
     }
 
-    private void lockedRow(GuiGraphicsExtractor g, int index, int top) {
-        var saved = rows.get(index);
+    private void compare(BrushPreset entry) {
+        showSnapshot(rows.compare(entry, !preview.creative()));
+    }
+
+    private void recentRow(GuiGraphicsExtractor g, int index, int top) {
+        var saved = savedList.get(index);
         var pattern = BrushPattern.of(saved.settings().mode(), saved.settings().pattern());
-        var colors = saved.palette().colors;
-        boolean selected = index == rows.selected();
+        var colors = saved.settings().paletteStrip();
+        boolean selected = saved.equals(rows.selected());
         int left = BrushLayout.LOCK_LEFT, right = BrushLayout.LOCK_RIGHT;
         boolean over = region(left, top, right - left, BrushLayout.ROW_HEIGHT, null);
         boolean ready = awaiting == 0;
-        var star = cell(BrushLayout.firstAction(colors.size()), top + 1);
-        if (region(left, top, star.x() - left, BrushLayout.ROW_HEIGHT,
-                ready ? () -> showSnapshot(rows.compare(index)) : null))
-            tip = label(pattern.labelKey()) + " · " + label(selected ? "return_draft" : "try_palette");
+        var edit = cell(BrushLayout.firstAction(colors.size()), top + 1);
+        String missing = WorkshopStates.unavailable(saved);
+        if (region(left, top, edit.x() - left, BrushLayout.ROW_HEIGHT,
+                ready && missing == null ? () -> compare(saved) : null))
+            tip = missing != null ? label("missing_mix", missing)
+                    : label(pattern.labelKey()) + " · " + label(selected ? "return_draft" : "try_palette");
         if (selected) outline(g, left, top, right - left, BrushLayout.ROW_HEIGHT, ACCENT);
 
-        // Clip the displayed strip before drawing actions so even translucent pixels
-        // or item models cannot bleed into them. The underlying palette stays intact.
+        // Keep translucent sprites and item models out of the two hover actions.
         int shown = over ? Math.min(colors.size(), BrushLayout.firstAction(colors.size())) : colors.size();
         swatches.drawStrip(g, colors.subList(0, shown), top + BrushLayout.ROW_HEIGHT / 2, null);
         if (!over || colors.size() < BrushLayout.firstAction(colors.size()))
             rowPattern(g, pattern, colors.size(), top + 1);
         if (!over) return;
 
-        syncSavedPalettes();
-        var entry = new BrushPreset(saved.settings(), saved.palette().controls());
-        var save = saveAction("keep_locked", entry);
-        g.fill(star.x(), star.y(), star.x() + 3 * TILE, star.y() + TILE, FACE);
-        if (icon(g, star, BrushIcon.STAR, save.click(), save.saved() ? 0xffffd36a : 0))
-            tip = label(save.hint());
-        var edit = star.next();
-        if (icon(g, edit, BrushIcon.PENCIL, !ready ? null : () -> {
-            if (!selected) showSnapshot(rows.compare(index));
+        g.fill(edit.x(), edit.y(), edit.x() + 2 * TILE, edit.y() + TILE, FACE);
+        if (icon(g, edit, BrushIcon.PENCIL, !ready || missing != null ? null : () -> {
+            if (!selected) compare(saved);
             openEditor(0);
-        })) tip = label("edit_palette");
-        if (icon(g, edit.next(), BrushIcon.CLOSE, ready ? () -> rows.remove(index) : null))
-            tip = label("remove_lock");
+        })) tip = missing != null ? label("missing_mix", missing) : label("edit_palette");
+        if (icon(g, edit.next(), BrushIcon.CLOSE, ready ? () -> {
+            open("mixes");
+            savedList.select(index);
+            savedList.confirming = true;
+        } : null)) tip = label("delete_hint");
     }
 
     private void rowPattern(GuiGraphicsExtractor g, BrushPattern pattern, int count, int top) {
@@ -523,9 +527,9 @@ final class BrushScreen extends Screen {
     }
 
     List<String> workingColors() { return palette.colors; }
-    int lockedCount() { return rows.size(); }
-    List<String> lockedColors(int index) { return rows.get(index).palette().colors; }
-    int selectedLock() { return rows.selected(); }
+    int savedCount() { syncSavedPalettes(); return savedList.size(); }
+    List<String> savedColors(int index) { return savedList.get(index).settings().paletteStrip(); }
+    int selectedSaved() { return savedList.indexOf(rows.selected()); }
     boolean pinned(int index) { return palette.locked.containsKey(index); }
     int paletteSize() { return palette.steps; }
 
@@ -534,7 +538,7 @@ final class BrushScreen extends Screen {
         patternStrip(g, current);
         paletteHeader(g);
         workingRow(g);
-        costs(g, lockedRows(g));
+        costs(g, recentPalettes(g));
     }
 
     boolean transparentBlocks() { return BrushClient.preferences().transparent(); }
@@ -543,7 +547,7 @@ final class BrushScreen extends Screen {
         BrushClient.preferences().toggleTransparent();
         swatches = new SwatchFace(preview, transparentBlocks());
         browser = null;
-        if (rows.comparing() || rows.contains(draft.settings(), palette) || emptyInventory()) return;
+        if (rows.comparing() || emptyInventory()) return;
         var next = palette.copy();
         if (!next.prepareMatches(available(), preview.creative(), swatches)) return;
         history.remember(Section.PALETTE, draft, palette);
@@ -828,10 +832,11 @@ final class BrushScreen extends Screen {
 
     private record SaveAction(boolean saved, String hint, Runnable click) {}
 
-    private SaveAction saveAction(String action, BrushPreset entry) {
+    private SaveAction saveAction() {
+        var entry = new BrushPreset(draft.settings(), palette.controls());
         if (savedList.contains(entry)) return new SaveAction(true, "saved", null);
         if (savedList.size() >= BrushMemory.MAX_MIXES) return new SaveAction(false, "mixes_full_hint", null);
-        return new SaveAction(false, "save_hint", awaiting == 0 ? () -> preset(action, entry) : null);
+        return new SaveAction(false, "save_hint", awaiting == 0 ? () -> preset("keep", entry) : null);
     }
 
     private void syncSavedPalettes() {
@@ -841,6 +846,7 @@ final class BrushScreen extends Screen {
         if (data != mixData) {
             mixData = data;
             savedList.update(BrushMemory.entries(brush));
+            if (rows.comparing() && selectedSaved() < 0) rows.remember(draft, palette);
         }
     }
 
@@ -871,7 +877,7 @@ final class BrushScreen extends Screen {
         if (action(g, EDGE, 224, 81, label("load"), ready && saved != null && missing == null
                 ? () -> preset("load", saved) : null))
             tip = missing != null ? label("missing_mix", missing) : label("load_hint");
-        var save = saveAction("keep", new BrushPreset(preview.settings(), palette.controls()));
+        var save = saveAction();
         if (action(g, EDGE + 85, 224, 81, label("keep"), save.click())) tip = label(save.hint());
         if (savedList.confirming && saved != null) {
             text(g, label("delete_question"), EDGE, 247, TEXT);
@@ -985,12 +991,7 @@ final class BrushScreen extends Screen {
         *///?}
         g.fill(0, 0, RIGHT + EDGE, panelHeight(), PANEL);
         g.fill(RIGHT + EDGE - 1, 0, RIGHT + EDGE, panelHeight(), LINE);
-        boolean main = !materialsOpen && tab.equals("home");
-        String palettes = label("mixes");
-        int buttonWidth = Math.min(100, font.width(palettes) + 8);
-        int titleWidth = WIDTH - 20 - (main ? buttonWidth + 4 : 0);
-        if (main && button(g, RIGHT - 20 - buttonWidth, 4, buttonWidth, 16, palettes, false,
-                awaiting == 0 ? () -> open("mixes") : null)) tip = label("mixes_hint");
+        int titleWidth = WIDTH - 20;
         boolean editing = !materialsOpen && tab.equals("palette_edit");
         if (editing && !preview.creative()) titleWidth -= materialsButton(g, true);
         if (!editing) headerTitle(g, titleWidth);
@@ -1123,8 +1124,6 @@ final class BrushScreen extends Screen {
                 if (searchText().isBlank()) column().view.scrollBy(-delta);
                 else if (matches != null) matches.view.scrollBy(-delta);
             }
-        } else if (sidebar && tab.equals("home") && y / scale() >= BrushLayout.LOCKS_TOP) {
-            lockOffset = Math.clamp(lockOffset - delta, 0, Math.max(0, rows.size() - lockCapacity()));
         }
         return true;
     }

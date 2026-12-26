@@ -49,10 +49,10 @@ class BrushLayoutTest {
         }
         for (int count = 1; count <= BrushSettings.MAX_MIX; count++) {
             int slot = BrushLayout.firstAction(count);
-            assertEquals(count < 6 ? count + 1 : 6, slot);
-            var star = BrushLayout.cell(slot, BrushLayout.LOCKS_TOP + 1);
-            assertTrue(star.next().next().next().x() < BrushLayout.LOCK_RIGHT);
-            assertEquals(BrushLayout.LOCKS_TOP + BrushLayout.ROW_HEIGHT - 1, star.y() + BrushLayout.TILE);
+            assertEquals(count < 7 ? count + 1 : 7, slot);
+            var pencil = BrushLayout.cell(slot, BrushLayout.LOCKS_TOP + 1);
+            assertTrue(pencil.next().next().x() < BrushLayout.LOCK_RIGHT);
+            assertEquals(BrushLayout.LOCKS_TOP + BrushLayout.ROW_HEIGHT - 1, pencil.y() + BrushLayout.TILE);
         }
     }
 

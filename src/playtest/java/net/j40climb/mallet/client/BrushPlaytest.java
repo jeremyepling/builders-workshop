@@ -54,8 +54,8 @@ public final class BrushPlaytest {
     private static final Identifier BRUSH = Identifier.fromNamespaceAndPath(ToolItem.MOD_ID, "paintbrush");
     private static final String RED = "minecraft:red_wool", WHITE = "minecraft:white_wool", BLUE = "minecraft:blue_wool";
     static final BlockPos AIM = new BlockPos(7, 102, 4);
-    static final int SHUFFLE_X = 127, NOISE_X = 145, LOCK_X = 163;
-    static final int SHUFFLE_Y = 77, NOISE_Y = 32, LOCK_Y = 150;
+    static final int SHUFFLE_X = 127, NOISE_X = 145, SAVE_X = 163;
+    static final int SHUFFLE_Y = 77, NOISE_Y = 32, SAVED_Y = 150;
     static final int WORKING_Y = BrushLayout.WORKING_TOP + BrushLayout.TILE / 2;
     static final int AUTOMATIC_Y = 101, TRANSPARENT_X = 145;
     private static BrushPlaytest active;
@@ -118,13 +118,13 @@ public final class BrushPlaytest {
         client("face the original wall before the first J press", mc -> mc.hitResult instanceof BlockHitResult hit
                 && hit.getBlockPos().equals(AIM) && wall(mc.level, PlaytestWorld.WHITE_WOOL));
         retryFirstEdit();
-        client("a fresh brush starts with Blend and 70% offhand weight", mc -> {
+        client("a fresh J samples the white wall despite the red offhand", mc -> {
             if (!(screen(mc) instanceof BrushScreen screen)) return false;
             var settings = screen.preview().settings();
             require(settings.mode().equals("texture") && settings.pattern().equals("blend")
                     && settings.intensity() == 100 && settings.tuning().weight() == 70
                     && screen.paletteSize() == 5 && settings.mix().size() == 5 && settings.mix().stream().distinct().count() == 5
-                    && settings.mix().getFirst().equals(RED), "Wrong initial brush settings: " + settings);
+                    && settings.mix().getFirst().equals(WHITE) && screen.pinned(0), "Wrong initial brush settings: " + settings);
             return true;
         });
         pattern("patches");
@@ -714,7 +714,7 @@ public final class BrushPlaytest {
 
     void undoPattern(String name) { click(name, 163, NOISE_Y); }
 
-    void returnToDraft(String name) { click(name, 145, LOCK_Y); }
+    void returnToDraft(String name) { click(name, 145, SAVED_Y); }
     void apply(String name) { click(name, 123, -13); }
 
     void noAdjustments(String name, int cells) {

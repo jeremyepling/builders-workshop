@@ -8,6 +8,9 @@ import net.j40climb.mallet.brush.Pigments.Tone;
 public final class PaletteBuilder {
     private PaletteBuilder() {}
 
+    // Size the shuffled color pool independently of the number of slots on screen.
+    private static final int COMPANION_COLORS = 20;
+
     /** Relationship between colors, independent of how the stroke places them. */
     public enum Scheme { BLEND, GRADIENT }
     public enum Style { TONAL, TEXTURE, ARTISTIC }
@@ -53,7 +56,7 @@ public final class PaletteBuilder {
         return List.of(ramp);
     }
 
-    /** Explicit stops override the pattern's usual palette scheme. Rank the ends once per shuffle. */
+    /** Interpolate between stops and rank the companions outside them once per shuffle. */
     public static IntFunction<List<String>> anchored(int size, Map<Integer, String> stops, Set<String> available,
                                                      boolean creative, Pigments.Faces faces) {
         if (size < 1 || size > BrushSettings.MAX_MIX || stops.isEmpty())
@@ -131,16 +134,16 @@ public final class PaletteBuilder {
         }
     }
 
-    // OKLab hue is unreliable near gray. Stay in a narrow neutral band there. On colored
+    // OKLab hue is unreliable near gray. Bound tint directly there. On colored
     // walls allow more lightness variation while bounding both hue angle and chroma change.
     private static boolean blends(Tone anchor, Tone other) {
         double light = Math.abs(anchor.l() - other.l());
         double base = Math.hypot(anchor.a(), anchor.b());
         double chroma = Math.hypot(other.a(), other.b());
-        if (base < .025) return light <= .08 && chroma <= .032 && ColorMatch.tint(anchor, other) <= .03;
-        return light <= .125 && Math.abs(base - chroma) <= .065
-                && chroma >= Math.max(.025, .45 * base) && chroma <= 2 * base
-                && anchor.a() * other.a() + anchor.b() * other.b() >= base * chroma * Math.cos(Math.toRadians(28));
+        if (base < .025) return light <= .15 && chroma <= .048 && ColorMatch.tint(anchor, other) <= .045;
+        return light <= .20 && Math.abs(base - chroma) <= .095
+                && chroma >= Math.max(.025, .35 * base) && chroma <= 2.5 * base
+                && anchor.a() * other.a() + anchor.b() * other.b() >= base * chroma * Math.cos(Math.toRadians(42));
     }
 
     /** Rank once per set of suggestions. A sparse stock can shorten the strip, never widen its hue. */
@@ -171,7 +174,7 @@ public final class PaletteBuilder {
         }
         var pool = new ArrayList<>(byColor.values().stream().map(List::getFirst).toList());
         if (style == Style.TONAL)
-            pool = new ArrayList<>(neighborhood(anchor, pool, faces, BrushSettings.MAX_MIX - 1));
+            pool = new ArrayList<>(neighborhood(anchor, pool, faces, COMPANION_COLORS));
         // Interleave near matches with contrasting textures or accents. Keep both in the shuffle pool.
         if (style != Style.TONAL) {
             var accents = new ArrayList<>(pool);
@@ -201,6 +204,11 @@ public final class PaletteBuilder {
             var random = new SplittableRandom(seed);
             if (seed != 0) Collections.shuffle(options, random);
             return options.stream().map(matches -> matches.get(seed == 0 ? 0 : random.nextInt(matches.size()))).iterator();
+        }
+
+        public String nextCompanion(int seed) {
+            var next = choices(seed);
+            return next.hasNext() ? next.next() : anchor;
         }
 
         public List<String> roll(int steps, int seed) {

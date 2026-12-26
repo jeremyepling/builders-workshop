@@ -18,13 +18,32 @@ class PaletteBuilderTest {
         assertEquals(7, Set.copyOf(choices).size());
         for (String id : choices) {
             var tone = Pigments.CATALOG_FACES.tone(id);
-            assertTrue(Math.abs(start.l() - tone.l()) <= .08);
-            assertTrue(Math.hypot(start.a() - tone.a(), start.b() - tone.b()) <= .03);
+            assertTrue(Math.abs(start.l() - tone.l()) <= .15);
+            assertTrue(Math.hypot(start.a() - tone.a(), start.b() - tone.b()) <= .045);
         }
         var pinned = generate(anchor, null, 7, 2, Map.of(2, START), Set.of(anchor), false,
                 1, 1, Pigments.CATALOG_FACES, Scheme.BLEND);
         assertEquals(START, pinned.get(2));
         assertEquals(Set.of(START, anchor), Set.copyOf(pinned));
+    }
+
+    @Test void widerAutomaticChoicesStayRelatedAndKeepTheClosestFirst() {
+        var colors = Map.of(
+                "gray", new Pigments.Tone(1, .5, 0, 0),
+                "near", new Pigments.Tone(2, .51, 0, 0),
+                "warm", new Pigments.Tone(3, .64, .03, .02),
+                "dark", new Pigments.Tone(4, .34, 0, 0),
+                "red", new Pigments.Tone(5, .5, .14, 0),
+                "rose", new Pigments.Tone(6, .68, .12, -.09),
+                "purple", new Pigments.Tone(7, .5, .1, -.11));
+        var faces = new Pigments.Faces() {
+            @Override public List<String> materials(boolean creative, BrushSettings.Shape shape) {
+                return List.copyOf(colors.keySet());
+            }
+            @Override public Pigments.Tone tone(String id) { return colors.get(id); }
+        };
+        assertEquals(List.of("gray","near","warm"), PaletteBuilder.blend("gray", Map.of(), Set.of(), true, faces).roll(5, 0));
+        assertEquals(List.of("red","rose"), PaletteBuilder.blend("red", Map.of(), Set.of(), true, faces).roll(5, 0));
     }
 
     @Test void tonalRampIsReversibleAndCanBeRerolled() {

@@ -21,11 +21,10 @@ class BrushRowsTest {
         palette.choose(draft, 34, List.of(BASE, ore));
         palette.toggle(0);
         assertEquals(BrushColor.Pick.AUTO, palette.pick());
-        rows.lock(draft, palette);
         var saved = new BrushPreset(draft.settings(), palette.controls());
         var loaded = rows.load(saved, true);
         assertTrue(loaded.inventory);
-        var locked = rows.compare(0).palette();
+        var locked = rows.compare(saved, true).palette();
         assertTrue(locked.sameControls(loaded));
         loaded.toggle(0);
         locked.toggle(0);
@@ -35,66 +34,70 @@ class BrushRowsTest {
     }
 
     @Test void sameSwatchesWithDifferentNoiseAndPatternAreIndependent() {
-        var opening = draft.settings();
-        rows.lock(draft, palette);
-        rows.lock(draft, palette);
-        assertEquals(1, rows.size());
-        assertEquals(-1, rows.selected());
+        var opening = new BrushPreset(draft.settings(), palette.controls());
+        rows.remember(draft, palette);
         draft.seed++;
-        var noise = draft.settings();
-        rows.lock(draft, palette);
+        var noise = new BrushPreset(draft.settings(), palette.controls());
         draft.pattern(BrushPattern.GRADIENT);
-        rows.lock(draft, palette);
-        assertEquals(3, rows.size());
-        assertEquals(opening, rows.compare(0).settings());
-        assertEquals(noise, rows.compare(1).settings());
-        assertEquals(draft.settings(), rows.compare(2).settings());
+        var gradient = new BrushPreset(draft.settings(), palette.controls());
+        var entries = new BrushPaletteList();
+        entries.update(List.of(gradient, noise, opening));
+        assertEquals(3, entries.recentCount());
+        assertEquals(opening.settings(), rows.compare(opening,false).settings());
+        assertEquals(noise.settings(), rows.compare(noise,false).settings());
+        assertEquals(gradient.settings(), rows.compare(gradient,false).settings());
+        assertEquals(opening.settings(), rows.compare(gradient,false).settings());
+        assertFalse(rows.comparing());
     }
 
     @Test void reopenWhileComparingPreservesOriginalWorkingCopyAndDoesNotShareMutablePins() {
         palette.startWith(BASE, BrushColor.ACCENT);
         palette.toggle(1);
-        rows.lock(draft, palette);
+        var saved = new BrushPreset(draft.settings(), palette.controls());
         draft.seed++;
         palette.toggle(1);
         palette.steps = 6;
         rows.remember(draft, palette);
-        var locked = rows.compare(0);
+        var locked = rows.compare(saved, false);
         var reopened = rows.reopen(new BrushDraft(locked.settings()), BASE, false);
-        assertEquals(0, rows.selected());
+        assertEquals(saved, rows.selected());
         assertEquals(BrushColor.ACCENT, reopened.pick().forFace(BASE));
         assertEquals(draft.mix.get(1), reopened.locked.get(1));
         reopened.toggle(1);
-        assertEquals(1, rows.get(0).palette().locked.size());
-        var restored = rows.compare(0);
-        assertEquals(-1, rows.selected());
+        assertTrue(saved.controls().pinned(1));
+        var restored = rows.compare(saved, false);
+        assertNull(rows.selected());
         assertEquals(draft.settings(), restored.settings());
         assertEquals(6, restored.palette().steps);
         assertTrue(restored.palette().locked.isEmpty());
     }
 
-    @Test void editsAndRemovalCannotOverwriteOtherLooks() {
-        rows.lock(draft, palette);
-        draft.seed++;
-        rows.lock(draft, palette);
-        var copy = rows.compare(1);
-        rows.remove(0);
-        assertEquals(0, rows.selected());
-        assertEquals(copy.settings(), rows.get(0).settings());
-        rows.remove(0);
-        assertFalse(rows.comparing());
-        assertEquals(0, rows.size());
-        assertTrue(rows.reopen(draft, BASE, false).sameControls(palette));
+    @Test void onlyFourMostRecentEntriesAppearOnHomeAndTheComparisonTracksItsContent() {
+        var list = new BrushPaletteList();
+        var entries = new java.util.ArrayList<BrushPreset>();
+        for (int i = 0; i < 6; i++) {
+            draft.seed++;
+            entries.addFirst(new BrushPreset(draft.settings(), palette.controls()));
+        }
+        list.update(List.copyOf(entries));
+        assertEquals(4, list.recentCount());
+        rows.remember(draft, palette);
+        rows.compare(entries.get(2), false);
+        entries.removeFirst();
+        list.update(List.copyOf(entries));
+        assertEquals(1, list.indexOf(rows.selected()));
+        entries.remove(1);
+        list.update(List.copyOf(entries));
+        assertEquals(-1, list.indexOf(rows.selected()));
+        assertEquals(4, list.size());
     }
 
     @Test void staleWheelSettingsCannotResurrectOldPinsOrComparisons() {
         palette.toggle(1);
-        rows.lock(draft, palette);
-        rows.compare(0);
+        rows.remember(draft, palette);
+        rows.compare(new BrushPreset(draft.settings(), palette.controls()), false);
         draft.seed++;
         assertTrue(rows.reopen(draft, BASE, false).locked.isEmpty());
-        assertEquals(-1, rows.selected());
-        assertEquals(1, rows.size());
-        assertEquals(0, new BrushRows().size());
+        assertFalse(rows.comparing());
     }
 }

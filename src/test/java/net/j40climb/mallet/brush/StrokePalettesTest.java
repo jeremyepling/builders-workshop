@@ -30,7 +30,7 @@ class StrokePalettesTest {
         assertTrue(remixed.automatic());
         assertTrue(remixed.settings().tuning().ordered());
         assertEquals(BrushSettings.defaults("texture", List.of(RED), 8).resample(true).mix(), remixed.settings().mix());
-        var sample = new StrokePalettes().resolve(built,WHITE,wall(20),true);
+        var sample = new StrokePalettes().resolve(built.settings(),WHITE,wall(20),true);
         assertEquals(PaletteBuilder.automatic(WHITE,5,true),sample.settings().mix());
         assertTrue(sample.settings().tuning().ordered());
     }
@@ -39,19 +39,18 @@ class StrokePalettesTest {
 
     private static List<Cell> wall(int n) { return Collections.nCopies(n,new Cell(WHITE,null)); }
 
-    @Test void newStrokeSamplesTheLiveWallOrUsesTheEditorDefault() {
+    @Test void newStrokeAlwaysSamplesTheLiveWallAndKeepsPatternControls() {
         var stroke = new StrokePalettes();
         for (String mode : List.of("paint","texture")) {
             var control = BrushSettings.defaults(mode,List.of(RED),29);
-            var fallback = new Draft(control,false);
-            var fresh = stroke.resolve(fallback,WHITE,wall(65),true);
+            var fresh = stroke.resolve(control,WHITE,wall(65),true);
             assertEquals(WHITE,fresh.settings().mix().getFirst());
             assertEquals(mode.equals("texture") ? 5 : 1,fresh.settings().mix().size());
             for (int size : List.of(1, 16, 17, 64, 143, 144))
-                assertEquals(fresh, stroke.resolve(fallback,WHITE,wall(size),true));
+                assertEquals(fresh, stroke.resolve(control,WHITE,wall(size),true));
             assertEquals(mode.equals("texture"),fresh.automatic());
             assertEquals(29,fresh.settings().seed());
-            assertEquals(fallback,stroke.resolve(fallback,null,wall(65),true));
+            assertTrue(BrushPreset.sampled(fresh.settings()).controls().pinned(0));
         }
     }
 
@@ -61,7 +60,7 @@ class StrokePalettesTest {
         var colors = List.of("minecraft:oak_log",RED,WHITE,"minecraft:stone","minecraft:dirt");
         assertEquals(colors,StrokePalettes.palette(wall,WHITE,true));
         assertEquals(colors,StrokePalettes.palette(wall.reversed(),WHITE,true));
-        var fresh = new Draft(BrushSettings.defaults("texture",List.of(RED),31),true);
+        var fresh = BrushSettings.defaults("texture",List.of(RED),31);
         var result = new StrokePalettes().resolve(fresh,WHITE,wall,false);
         assertEquals(colors,result.settings().mix());
         assertFalse(result.automatic());
@@ -73,8 +72,8 @@ class StrokePalettesTest {
         var texture = new BrushSettings("texture","patches",List.of(BLUE,WHITE,RED),false,45,4,4,37);
         stroke.put(paint,false);
         stroke.put(texture,true);
-        var freshPaint = new Draft(BrushSettings.defaults("paint",List.of(WHITE),41),false);
-        var freshTexture = new Draft(BrushSettings.defaults("texture",List.of(WHITE),43),false);
+        var freshPaint = BrushSettings.defaults("paint",List.of(WHITE),41);
+        var freshTexture = BrushSettings.defaults("texture",List.of(WHITE),43);
         assertEquals(new Draft(paint,false),stroke.resolve(freshPaint,WHITE,wall(20),true));
         var restored = stroke.resolve(freshTexture,WHITE,wall(144),true);
         assertEquals(new Draft(texture,true),restored);

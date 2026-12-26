@@ -89,10 +89,13 @@ final class BrushPalette {
     /** The upper row edits stops and regenerates every automatic slot at the displayed size. */
     void setStop(BrushDraft draft, int index, String id, BrushColor color,
                  Set<String> available, boolean creative, Pigments.Faces faces) {
+        if (index < 0 || index > colors.size() || index >= BrushSettings.MAX_MIX) return;
+        int size = Math.max(colors.size(), index + 1);
+        if (size > colors.size()) steps = size;
         locked.put(index, id);
         if (index == 0 || locked.size() == 1) start = id;
         pick = new BrushColor.Pick(id, color);
-        regenerateStops(draft, colors.size(), available, creative, faces);
+        regenerateStops(draft, size, available, creative, faces);
     }
 
     void clearStop(BrushDraft draft, int index, Set<String> available, boolean creative, Pigments.Faces faces) {
@@ -121,6 +124,19 @@ final class BrushPalette {
             start = id;
             pick = new BrushColor.Pick(id, color);
         }
+        choose(draft, seed, next);
+    }
+
+    // Adding an A extends the strip without rerolling its existing blocks.
+    void appendAutomatic(BrushDraft draft, Set<String> available, boolean creative, Pigments.Faces faces) {
+        if (colors.size() >= BrushSettings.MAX_MIX || inventory && available.isEmpty()) return;
+        String base = locked.isEmpty() ? start : locked.get(java.util.Collections.max(locked.keySet()));
+        var occupied = new HashMap<Integer, String>();
+        for (int i = 0; i < colors.size(); i++) occupied.put(i, colors.get(i));
+        var pool = PaletteBuilder.blend(base, occupied, available, creative, pick().matching(faces));
+        var next = new ArrayList<>(colors);
+        next.add(pool.nextCompanion(seed));
+        steps = next.size();
         choose(draft, seed, next);
     }
 

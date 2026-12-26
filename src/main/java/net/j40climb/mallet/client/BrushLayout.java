@@ -34,7 +34,7 @@ final class BrushLayout {
     }
 
     static int firstAction(int count) {
-        return Math.min(count + 1, BrushSettings.MAX_MIX - 3);
+        return Math.min(count + 1, BrushSettings.MAX_MIX - 2);
     }
 
     private BrushLayout() {}

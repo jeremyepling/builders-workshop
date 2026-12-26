@@ -5,7 +5,7 @@
 1. Hold a **Mallet** in your main hand and 55 white wool in your offhand. Face the direction you want the roof to run.
 2. In **Outline**, left-click the ground at the start of a five-block row and right-click its end. Choose **Extrude**, left-click the top face of the row, scroll to +3 and right-click to make a four-block-high wall.
 3. Face along the planned ridge. Select **Roof** and left-click each end of the top row. The default gable extends one block beyond the wall on each side. Right-click to build.
-4. With a Paintbrush and 20 red wool in your offhand, choose **Paint**. Aim at the broad face of the wall and press **J**. Check that all 20 blocks preview red, then click **Apply** to receive 20 white wool back.
+4. With a Paintbrush and 20 red wool in your inventory, choose **Paint**. Aim at the broad face of the wall and press **J**. Click the first swatch, search for Red Wool, select it and return to the sidebar. Check that all 20 blocks preview red, then click **Apply** to receive 20 white wool back.
 5. Press **U** to turn the entire wall white again. **Redo** repeats the same edit.
 
 Aim to preview a Mallet edit, then right-click once to build. You can use the Paintbrush entirely in the world or open the sidebar with **J**.
@@ -137,9 +137,9 @@ The HUD shows your controls, treatment, selected and affected blocks, plus costs
 
 The brush selects connected surfaces automatically. Exposed faces may touch at edges or corners on the clicked plane, even across materials or a roof boundary. Click another face to add its connected blocks without changing your palette. Click any purple block to remove the group that first added it.
 
-The first left-click samples the current build. **Paint** starts with the clicked material. On a mixed surface, **Texture** uses the five most common materials or fewer, with the clicked material winning ties. On a uniform surface it suggests related swatches when available. The sampled block starts pinned in the first square. On a mixed wall this is the most common block. If you change blocks by hand, the next selection reads the new materials.
+Every fresh selection samples the current build, including when you aim at a wall and press **J**. **Paint** starts with the clicked material. On a mixed surface, **Texture** uses the five most common materials or fewer, with the clicked material winning ties. On a uniform surface it suggests related swatches when available. The sampled block starts pinned in the first square. On a mixed wall this is the most common block. If you change blocks by hand, the next selection reads the new materials.
 
-Switching modes with the wheel keeps a separate draft for each mode during your stroke. Changing the pattern in the sidebar keeps the current colors. Cancelling discards the current selection. Click the padlock to keep the current palette, pattern, noise and pins together for this selection. Locks survive closing and reopening **J**. Applying or cancelling the selection clears them. Use **Saved palettes** to keep colors for another build.
+Switching modes with the wheel keeps a separate draft for each mode during your stroke. Changing the pattern in the sidebar keeps the current colors. Cancelling discards the current selection. Use the star next to **Saved** to keep a look on the brush for another build.
 
 Choose **Sample** on the wheel to pick a block. Automatic palettes start at five steps for any wall size. Use the lower swatch row to change the palette size. Adding or removing surfaces keeps the palette. Choose **Texture** to preview a palette right away. **Paint** starts with a solid color and uses only the first swatch until you choose a different pattern.
 
@@ -147,7 +147,7 @@ The brush uses the exact block you choose. Painting stairs with stone replaces t
 
 ### Try a palette on the wall
 
-Press **J** and hover over the eight **Pattern** icons for their names. Choose Blend, Patches, Gradient, Shadow, Ground, Runoff, Solid or Random. Under **Palette**, the upper row shows how the brush picks blocks. **A** means automatic. Click an **A** and pick a block to generate related shades on both sides. Pick a second block in the upper row to create a gradient between them. Try calcite in the first square and tuff in the fifth. The three middle squares stay automatic. Right-click a chosen block in this row to return it to automatic.
+Press **J** and hover over the eight **Pattern** icons for their names. Choose Blend, Patches, Gradient, Shadow, Ground, Runoff, Solid or Random. Under **Palette**, the upper row shows how the brush picks blocks. **A** means automatic. Click an **A** and pick a block to generate related shades on both sides. Pick a second block in the upper row to create a gradient between them. Try calcite in the first square and tuff in the fifth. The three middle squares stay automatic. Right-click a chosen block in this row to return it to automatic. Right-click an **A** to remove that slot, or a blank square to add an automatic slot. Left-click a blank square to pick a new block.
 
 The lower row shows the blocks that go on the wall. Click one to change just that swatch and pin it. Click any empty square in this row to add a pinned block at the end, up to nine blocks. Right-click a swatch to remove it. Later swatches and pins shift left. You always keep at least one block.
 
@@ -157,9 +157,9 @@ Under **Pattern**, click the dotted icon to turn Noise off. Patches becomes a fe
 
 In **Edit block**, the mint outline shows which slot you’re editing. Click another slot to switch. When editing a single swatch, click the selected swatch again to toggle its pin.
 
-Click the padlock next to **Locked** to keep the whole look for comparison. Keep shuffling the working palette. Click a locked row to see that exact look again, then click it again or use the back arrow beside the padlock to return to your draft. Changing a recalled look creates a working copy. Hover over a locked row to reveal the star, pencil and **×**. Click the star to save that exact palette, pattern, noise and pins on this brush. A gold star means it’s already saved. The pencil edits a working copy. **×** removes the comparison and leaves any saved copy intact. Scroll the list to see additional locks.
+Click the star beside **Saved** to keep your blocks, pins, pattern and noise together. The four newest palettes appear here. Click one to preview it. Click again or use the back arrow to return to your draft. Hover to edit a copy with the pencil or use **×** to request deletion. Choose **All saved** for the full list.
 
-Click the checkerboard beside **Palette** to turn on **Transparent blocks**. This includes glass, leaves and other see-through textures in matches. It starts off and remembers your choice across restarts. Changing it refreshes an unlocked preview. Survival suggestions also exclude Creative-only items such as reinforced deepslate.
+Click the checkerboard beside **Palette** to turn on **Transparent blocks**. This includes glass, leaves and other see-through textures in matches. It starts off and remembers your choice across restarts. Changing it refreshes the automatic slots of your working palette. Survival suggestions also exclude Creative-only items such as reinforced deepslate.
 
 The Color Atlas shows only columns with matching blocks. When neutral shades are available they appear on the left, from white to black. The other columns group similar hues, with lighter shades at the top. Each column shows up to five shade shortcuts.
 
@@ -175,14 +175,14 @@ Each header has its own **Undo**. Pattern restores the previous pattern, Noise s
 
 The browser compares visible textures in your current resource pack before world lighting. Leaf and shape colors are estimates. Click a block to see it on the wall. Only **Apply** changes the world.
 
-See [palette exclusions](palette-exclusions.md) for blocks the picker omits and which ones you can use from your offhand.
+The [palette exclusions](palette-exclusions.md) report lists blocks omitted from the picker in an earlier build.
 
 - For each full block, the picker shows each distinct texture that can face the first selected surface matching your target. For example, choosing the end of a quartz pillar on a wall turns it toward the wall face. A fixed block only offers the face visible there. Looking away keeps the selection. New logs and stems point their cut ends out of each surface. Repainting an existing log or stem keeps its axis. Wood shows bark. Hover for the exact item name. Smithing tables show their underside on ceilings and are available for manual painting. In Survival the browser uses available inventory.
 - Solid uses the first swatch. Random scatters colors block by block. Patches gives the first swatch the most space. Gradient follows the order of the palette from top to bottom.
 - Ground starts at the lowest selected block in each wall column, even on floating walls. On roofs it starts at the eaves. Shadow extends down from overhangs. Runoff draws streaks below ledges and across the entire sill of a framed opening. Empty windows, glass, panes and scaffolding stay intact. Streaks vary in length.
-- Open **Saved palettes** at the top of the sidebar. Each brush holds up to 12 palettes shared across modes. Scroll through five rows at a time, newest first. **Save palette** keeps the same details as a lock, including the pattern, noise, base color, pins and shuffle settings. The same blocks can have several saved looks. Each row shows the saved pins and pattern. Hover over the pattern to check the noise seed.
+- Open **All saved** below the recent palettes. Each brush holds up to 12 palettes shared across modes. Scroll through five rows at a time, newest first. **Save palette** works like the star in the sidebar. The same blocks can have several saved looks. Each row shows the saved pins and pattern. Hover over the pattern to check the noise seed.
 - Click a row to select it. **Load palette** restores the whole look on the current selection. Use the two Undo buttons independently to restore the previous pattern or palette. Older saves use the settings they recorded and start without pins.
-- **Delete palette** asks for confirmation and leaves the preview and locks alone. A question mark marks an unavailable block.
+- **Delete palette** asks for confirmation and leaves the preview alone. A question mark marks an unavailable block.
 - **Sample** on the wheel recalls a roof’s last treatment or suggests a mix from the targeted block.
 
 Use your normal movement keys to walk, sprint, jump, sneak or fly while the sidebar is open. Drag outside the sidebar to look around. The preview stays on your selection. In Survival, open **Materials** to check costs and refunds. The **Apply** button shows how many blocks will change. **Esc** leaves the preview locked. Press **J** to reopen it, right-click to apply a finished preview, or press **Esc** in the world to discard it. A changed selection or a trip through a portal requires a fresh preview. If your inventory cannot hold the refunds, make room and reopen the preview with **J**.
@@ -261,7 +261,7 @@ Broken blocks, replacements and Undo refunds go to your loose inventory. Make ro
 
 ## Survival and history
 
-The offhand selects the Mallet material and can supply the starting Paintbrush color. The tools use the [material order below](#material-sources). They leave renamed and other customized stacks alone. The Mallet, Paintbrush, Chisel and Sketchbook use the same blocks in both game modes. Survival trades one plain item per block, so breaking ore returns the ore block intact. Dirt paths exchange dirt. The picker focuses on building blocks and shapes. You can also use an eligible decoration directly from your offhand. Operator blocks, blocks with stored data, waterlogged states and multi-item cells such as double slabs are excluded. Keep gravity blocks and attachments supported.
+The offhand selects the Mallet material. The Paintbrush samples the selection even when you hold a block in your offhand. The tools use the [material order below](#material-sources). They leave renamed and other customized stacks alone. The Mallet, Paintbrush, Chisel and Sketchbook use the same blocks in both game modes. Survival trades one plain item per block, so breaking ore returns the ore block intact. Dirt paths exchange dirt. The picker focuses on building blocks and shapes. Operator blocks, blocks with stored data, waterlogged states and multi-item cells such as double slabs are excluded. Keep gravity blocks and attachments supported.
 
 Broken and replaced blocks return immediately. **Undo requires the matching blocks back.** If you spent them, replenish your stock and retry. Lack of refund space, a conflicting block or a failed permission check can also prevent the entire operation. If another player moved or reshaped your piece, have them undo that change first. A failed undo stays available. Starting a new successful edit clears redo.
 
