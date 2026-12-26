@@ -908,7 +908,7 @@ final class PalettePlaytest {
                 for (int col = 0; col < COLUMNS; col++) {
                     int group = row * COLUMNS + col;
                     String id = editor.atlasBlock(group);
-                    if (id == null || editor.workingColors().contains(id) || isFalling(id))
+                    if (id == null || id.equals(editor.colorBase()) || editor.workingColors().contains(id) || isFalling(id))
                         continue;
                     chosen[0] = id;
                     return PlaytestInput.click(editor, BrushPlaytest.atlasCenter(editor, group) * editor.scale(),
