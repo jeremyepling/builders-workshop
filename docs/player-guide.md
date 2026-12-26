@@ -153,7 +153,7 @@ The lower row shows the blocks that go on the wall. Click one to change just tha
 
 Use the crossed arrows (**Shuffle palette**) to change the automatic blocks while keeping your pins and placement seed. The checkerboard controls transparent blocks. A limited inventory or several pinned swatches can reduce the choices. All patterns use the same palette. For a pale stain under a window, try a darker first block and a lighter last block with Runoff.
 
-Under **Pattern**, click the dotted icon to turn Noise off. Patches becomes a few rounded shapes with continuous color bands. Click the die to change their number and position. Smooth Blend spreads the colors outward from one spot. Smooth Gradient and weather effects follow distance without speckles. Random always scatters the blocks and Solid always uses the first one. Hover over any icon for its name.
+Under **Pattern**, click the dotted icon to turn Noise off. Patches becomes a few rounded shapes with continuous color bands. Click the shuffle arrows beside **Pattern** to change their number and position. The same arrows beside **Palette** change the unpinned blocks. Smooth Blend spreads the colors outward from one spot. Smooth Gradient and weather effects follow distance without speckles. Random always scatters the blocks and Solid always uses the first one. Hover over any icon for its name.
 
 In **Edit block**, the mint outline shows which slot you’re editing. Click another slot to switch. When editing a single swatch, click the selected swatch again to toggle its pin.
 

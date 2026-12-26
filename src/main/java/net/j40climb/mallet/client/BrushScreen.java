@@ -292,7 +292,7 @@ final class BrushScreen extends Screen {
             tip = label(draft.smooth ? "noise_off" : "noise_on");
         boolean shuffle = current == BrushPattern.RANDOM || current == BrushPattern.BLEND
                 || current == BrushPattern.PATCHES || toggle && !draft.smooth;
-        if (shuffle && icon(g, command(top, 1), BrushIcon.NOISE,
+        if (shuffle && icon(g, command(top, 1), BrushIcon.SHUFFLE,
                 awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.seed++) : null))
             tip = label(draft.smooth && toggle ? "shuffle_layout" : "shuffle_noise");
         undo(g, top, Section.PATTERN);
