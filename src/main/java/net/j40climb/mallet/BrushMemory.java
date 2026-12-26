@@ -1,6 +1,7 @@
 package net.j40climb.mallet;
 
 import com.google.gson.Gson;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import net.j40climb.mallet.brush.BrushSettings;
@@ -10,7 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-/** Only saved treatments travel with the brush. A row lock belongs to the open editor. */
+/** Only saved treatments travel with the brush. Delete history belongs to the selection. */
 public final class BrushMemory {
     public static final int MAX_MIXES = 12;
     private static final Gson JSON = new Gson();
@@ -43,15 +44,77 @@ public final class BrushMemory {
         return true;
     }
 
-    static boolean deleteMix(ItemStack brush, BrushSettings selected) {
-        return deleteMix(brush,new BrushPreset(selected));
-    }
+    /** One selection's deletion history. Capture only palette keys, including hidden legacy
+     * entries. A successful save or a changed library invalidates the previous snapshots. */
+    static final class Deletions {
+        private static final List<String> KEYS = paletteKeys();
+        private final ArrayDeque<CompoundTag> history = new ArrayDeque<>();
+        private CompoundTag expected;
 
-    static boolean deleteMix(ItemStack brush, BrushPreset selected) {
-        var data = data(brush);
-        if (!deleteMix(data,selected)) return false;
-        write(brush,data);
-        return true;
+        private static List<String> paletteKeys() {
+            var keys = new ArrayList<>(List.of(KEY, COLORS));
+            for (String mode : LEGACY_MODES) {
+                keys.add(KEY + "_" + mode);
+                keys.add(LEGACY_LOCK + mode);
+            }
+            for (int i = 0; i < MAX_MIXES; i++) keys.add(MIX + i);
+            return List.copyOf(keys);
+        }
+
+        private static CompoundTag snapshot(CompoundTag data) {
+            var result = new CompoundTag();
+            for (var key : KEYS) {
+                var value = data.get(key);
+                if (value != null) result.put(key, value.copy());
+            }
+            return result;
+        }
+
+        void clear() {
+            history.clear();
+            expected = null;
+        }
+
+        boolean available() { return !history.isEmpty(); }
+
+        boolean delete(CompoundTag data, BrushPreset entry) {
+            var before = snapshot(data);
+            if (!before.equals(expected)) clear();
+            if (!deleteMix(data, entry)) return false;
+            history.push(before);
+            expected = snapshot(data);
+            return true;
+        }
+
+        boolean undo(CompoundTag data) {
+            if (!available()) return false;
+            if (!expected.equals(snapshot(data))) {
+                clear();
+                return false;
+            }
+            var before = history.pop();
+            for (var key : KEYS) {
+                var value = before.get(key);
+                if (value == null) data.remove(key);
+                else data.put(key, value.copy());
+            }
+            expected = available() ? before : null;
+            return true;
+        }
+
+        boolean delete(ItemStack brush, BrushPreset entry) {
+            var data = data(brush);
+            if (!delete(data, entry)) return false;
+            write(brush, data);
+            return true;
+        }
+
+        boolean undo(ItemStack brush) {
+            var data = data(brush);
+            if (!undo(data)) return false;
+            write(brush, data);
+            return true;
+        }
     }
 
     // A former per-mode lock is a loadable treatment only. It never selects a mode or

@@ -10,10 +10,9 @@ final class BrushLayout {
     static final int EDGE = 6, WIDTH = 178, MIN_HEIGHT = 360, FOOTER = 48, PAGER = FOOTER + 20;
 
     static final int TILE = 18, SPRITE = TILE - 2, GRID_WIDTH = TILE * BrushSettings.MAX_MIX;
-    static final int LOCK_LEFT = EDGE - 1, LOCK_RIGHT = EDGE + GRID_WIDTH + 1;
     static final int PATTERN_HEADER = 23, PATTERN_TOP = 42, PALETTE_HEADER = 68;
     static final int STOPS_TOP = 92, WORKING_TOP = STOPS_TOP + TILE;
-    static final int LOCKS_HEADER = 141, LOCKS_TOP = 162, ROW_HEIGHT = TILE + 2, ROW_STEP = ROW_HEIGHT + 2;
+    static final int SAVED_HEADER = 141, SAVED_TOP = SAVED_HEADER + TILE + 1, ALL_SAVED_TOP = 46;
 
     /** One logical click target. The one-pixel inset belongs to the tile even without a frame. */
     record Square(int x, int y) {
@@ -33,8 +32,8 @@ final class BrushLayout {
         return new Square(WIDTH - EDGE - (fromRight + 1) * TILE, header);
     }
 
-    static int firstAction(int count) {
-        return Math.min(count + 1, BrushSettings.MAX_MIX - 2);
+    static int savedWidth(int count) {
+        return Math.min(count + 1, BrushSettings.MAX_MIX) * TILE;
     }
 
     private BrushLayout() {}

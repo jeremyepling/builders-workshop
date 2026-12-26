@@ -32,7 +32,7 @@ class BrushLayoutTest {
         assertEquals(18, BrushLayout.TILE);
         assertEquals(16, BrushLayout.SPRITE);
         for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.STOPS_TOP, BrushLayout.WORKING_TOP, BrushLayout.PALETTE_HEADER,
-                BrushLayout.LOCKS_TOP + 1, 47)) {
+                BrushLayout.SAVED_TOP, BrushLayout.ALL_SAVED_TOP)) {
             var tile = BrushLayout.cell(0, top);
             assertEquals(BrushLayout.EDGE, tile.x());
             for (int i = 0; i < BrushSettings.MAX_MIX; i++) {
@@ -45,15 +45,13 @@ class BrushLayoutTest {
                 assertFalse(tile.contains(tile.x(), top + 18));
                 tile = tile.next();
             }
-            assertEquals(BrushLayout.LOCK_RIGHT - 1, tile.x());
+            assertEquals(BrushLayout.EDGE + BrushLayout.GRID_WIDTH, tile.x());
         }
         for (int count = 1; count <= BrushSettings.MAX_MIX; count++) {
-            int slot = BrushLayout.firstAction(count);
-            assertEquals(count < 7 ? count + 1 : 7, slot);
-            var pencil = BrushLayout.cell(slot, BrushLayout.LOCKS_TOP + 1);
-            assertTrue(pencil.next().next().x() < BrushLayout.LOCK_RIGHT);
-            assertEquals(BrushLayout.LOCKS_TOP + BrushLayout.ROW_HEIGHT - 1, pencil.y() + BrushLayout.TILE);
+            assertEquals(Math.min(count + 1, 9) * BrushLayout.TILE, BrushLayout.savedWidth(count));
         }
+        assertTrue(BrushLayout.ALL_SAVED_TOP + net.j40climb.mallet.BrushMemory.MAX_MIXES * BrushLayout.TILE
+                <= BrushLayout.MIN_HEIGHT - BrushLayout.FOOTER);
     }
 
     @Test

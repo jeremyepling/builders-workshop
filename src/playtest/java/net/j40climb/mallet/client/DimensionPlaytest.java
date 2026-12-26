@@ -278,8 +278,8 @@ final class DimensionPlaytest {
             return true;
         });
         if (loadSaved) {
-            test.click("open All saved with the single reconnected preset", 45, 193);
-            test.click("explicitly load the saved red Paint treatment", 45, 233);
+            test.click("open All saved with the single reconnected preset", 45, 187);
+            test.click("explicitly load the saved red Paint treatment", 15, 55);
         } else {
             test.swatch("open the white Paint swatch after travel", 0);
             test.chooseSwatch("minecraft:red_wool");

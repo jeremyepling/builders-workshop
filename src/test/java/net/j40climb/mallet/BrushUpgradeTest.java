@@ -116,6 +116,33 @@ class BrushUpgradeTest {
         assertEquals(Map.of(cube,end,step,end),Patterns.paint(cells,Map.of(),paint,p -> false));
     }
 
+    @Test void deletionUndoPreservesOrderAndOtherDataAndRejectsChangedLibraries() {
+        var data = new CompoundTag();
+        var history = new BrushMemory.Deletions();
+        var first = new BrushPreset(BrushSettings.defaults("paint", List.of("minecraft:tuff"), 1));
+        var second = new BrushPreset(BrushSettings.defaults("paint", List.of("minecraft:stone"), 2));
+        assertTrue(BrushMemory.save(data, first));
+        assertTrue(BrushMemory.save(data, second));
+        assertTrue(history.delete(data, first));
+        assertFalse(history.delete(data, first));
+        assertTrue(history.delete(data, second));
+        data.putInt("unrelated", 42);
+        assertTrue(history.undo(data));
+        assertEquals(List.of(second), BrushMemory.entries(data));
+        assertTrue(history.undo(data));
+        assertEquals(List.of(second, first), BrushMemory.entries(data));
+        assertEquals(42, data.getIntOr("unrelated", 0));
+        assertFalse(history.available());
+        assertFalse(history.undo(data));
+
+        assertTrue(history.delete(data, second));
+        assertTrue(BrushMemory.save(data, BrushSettings.defaults("paint", List.of("minecraft:calcite"), 3)));
+        var changed = data.copy();
+        assertFalse(history.undo(data));
+        assertFalse(history.available());
+        assertEquals(changed, data);
+    }
+
     @Test void formerLocksAreLoadableButNeverSupplyTheDefaultPaletteOrWheelMode() {
         var data = new CompoundTag();
         var legacy = new BrushSettings("gradient", "horizontal", List.of("minecraft:tuff","minecraft:stone"),
@@ -148,9 +175,13 @@ class BrushUpgradeTest {
         data.putString("block_and_brush:brush_lock_paint",new Gson().toJson(legacy));
         assertEquals(library,BrushMemory.mixes(data));
         assertFalse(BrushMemory.deleteMix(data,legacy));
-        assertTrue(BrushMemory.deleteMix(data,library.getFirst()));
+        var before = data.copy();
+        var deleted = new BrushMemory.Deletions();
+        assertTrue(deleted.delete(data, new BrushPreset(library.getFirst())));
         assertEquals(BrushMemory.MAX_MIXES,BrushMemory.mixes(data).size());
         assertEquals(legacy,BrushMemory.mixes(data).getLast());
+        assertTrue(deleted.undo(data));
+        assertEquals(before, data);
         assertNull(BrushMemory.read(data,"paint"));
     }
 

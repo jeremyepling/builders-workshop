@@ -13,56 +13,29 @@ class BrushPaletteListTest {
             .mapToObj(i -> BrushSettings.defaults("paint", List.of("minecraft:stone"), i)).map(BrushPreset::new).toList();
 
     @Test
-    void wheelMovesWindowAndNeverSelectsAnotherPalette() {
+    void bothViewsUseTheSameNewestFirstList() {
         list.update(entries);
-        list.select(2);
-        list.confirming = true;
-        list.scroll(-0.5);
-        assertEquals(0, list.first());
-        list.scroll(-0.5);
-        assertEquals(1, list.first());
-        assertEquals(6, list.end());
-        assertFalse(list.confirming);
-        assertSame(entries.get(2), list.visibleSelection());
-        list.scroll(-2);
-        assertNull(list.visibleSelection());
-        list.scroll(1);
-        assertSame(entries.get(2), list.visibleSelection());
-        list.open();
-        assertSame(entries.getFirst(), list.visibleSelection());
+        assertEquals(4, list.recentCount());
+        assertEquals(12, list.size());
+        assertSame(entries.getLast(), list.get(11));
+        assertEquals(3, list.indexOf(entries.get(3)));
+        list.update(entries.subList(1, 3));
+        assertEquals(2, list.recentCount());
+        assertSame(entries.get(1), list.get(0));
+        assertEquals(-1, list.indexOf(entries.getFirst()));
+        assertEquals(-1, list.indexOf(null));
     }
 
     @Test
-    void draggingStopsAtBothEndsAndDeletionKeepsTheLastPageFull() {
+    void exactSelectionIncludesSettingsAndPinsAndUnderstandsLegacyControls() {
         list.update(entries);
-        list.drag(1000);
-        assertEquals(7, list.first());
-        assertEquals(12, list.end());
-        assertEquals(BrushPaletteList.TOP + BrushPaletteList.HEIGHT, list.thumbTop() + list.thumbHeight());
-        list.select(11);
-        list.update(entries.subList(0, 11));
-        assertEquals(6, list.first());
-        assertSame(entries.get(10), list.visibleSelection());
-        list.drag(-100);
-        assertEquals(0, list.first());
-        list.update(List.of());
-        assertNull(list.visibleSelection());
-        list.drag(100);
-        assertEquals(0, list.first());
-    }
-
-    @Test
-    void savesSelectNewestAndDuplicateCheckIncludesSettingsAndPins() {
-        list.update(entries.subList(1, 12));
-        list.select(4);
-        list.scroll(-3);
-        list.update(entries);
-        assertSame(entries.getFirst(), list.visibleSelection());
-        assertEquals(0, list.first());
-        var entry = entries.getFirst();
+        var entry = entries.get(5);
         var palette = BrushPalette.restore(entry, false);
-        assertTrue(list.contains(new BrushPreset(entry.settings(),palette.controls())));
+        assertEquals(5, list.matchingIndex(new BrushPreset(entry.settings(), palette.controls())));
         palette.toggle(0);
-        assertFalse(list.contains(new BrushPreset(entry.settings(),palette.controls())));
+        var variant = new BrushPreset(entry.settings(), palette.controls());
+        assertEquals(-1, list.matchingIndex(variant));
+        list.update(List.of(entry, variant));
+        assertEquals(1, list.matchingIndex(variant));
     }
 }

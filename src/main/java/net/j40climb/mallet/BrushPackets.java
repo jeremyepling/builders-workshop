@@ -137,7 +137,7 @@ public final class BrushPackets {
         }
 
         static final CustomPacketPayload.Type<Scoped<Result>> TYPE = new CustomPacketPayload.Type<>(
-                Identifier.fromNamespaceAndPath(ToolItem.MOD_ID,"brush_preview_v25"));
+                Identifier.fromNamespaceAndPath(ToolItem.MOD_ID,"brush_preview_v26"));
         static final StreamCodec<RegistryFriendlyByteBuf,Scoped<Result>> CODEC = scoped(TYPE,StreamCodec.of(
                 (b,r) -> {
                     b.writeVarLong(r.aim);
@@ -165,6 +165,7 @@ public final class BrushPackets {
                     b.writeBoolean(v.support().supportsFalling());
                     b.writeBoolean(v.support().clearAbove());
                     b.writeBoolean(v.requestPalette());
+                    b.writeBoolean(v.canUndoDelete());
                     b.writeBoolean(v.loaded() != null);
                     if (v.loaded() != null) putControls(b,v.loaded().controls());
                     // Index the existing outline. A full blocked selection costs at most 4 KiB.
@@ -193,6 +194,7 @@ public final class BrushPackets {
                     String source = b.readUtf(256);
                     var support = new BrushPreview.Support(b.readBoolean(),b.readBoolean());
                     boolean requestPalette = b.readBoolean();
+                    boolean canUndoDelete = b.readBoolean();
                     var loaded = b.readBoolean() ? new BrushPreset(settings,getControls(b)) : null;
                     var bits = BitSet.valueOf(b.readByteArray((outline.size()+7)/8));
                     if (bits.length() > outline.size()) throw new IllegalArgumentException("Invalid blocked selection");
@@ -202,7 +204,7 @@ public final class BrushPackets {
                         blocked.add(new Point(p.getX(),p.getY(),p.getZ()));
                     }
                     return new Result(new BrushPreview(id,label,settings,blocks,costs,stock,
-                            creative,message,open,blocked,face,source,support,requestPalette,loaded),aim,outline,"",ticket);
+                            creative,message,open,blocked,face,source,support,requestPalette,loaded,canUndoDelete),aim,outline,"",ticket);
                 }));
     }
 

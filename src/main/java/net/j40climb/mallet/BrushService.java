@@ -34,6 +34,7 @@ final class BrushService {
         BrushSelection selection;
         BrushSettings settings;
         final StrokePalettes palettes = new StrokePalettes();
+        final BrushMemory.Deletions deletions = new BrushMemory.Deletions();
         boolean automaticMix;
         boolean requestPalette;
         BrushPreview latest;
@@ -295,6 +296,11 @@ final class BrushService {
         if (suggestion || request.action().equals("box_start") || request.action().equals("box_finish")) tick(player);
         ServerLevel level = player.level();
         Session s = SESSIONS.get(player);
+        if (request.action().equals("delete_mix") || request.action().equals("undo_delete")) {
+            if (s == null || s.selection == null || s.binding == null || !s.binding.valid(player,s.revision))
+                return null;
+            if (request.id() != s.revision || request.target() != null || s.corner != null) return s.latest;
+        }
         if (suggestion) {
             // Never rebuild an offer in response to a stale ticket. Its reply can be ignored
             // by a client which has already acknowledged the current revision.
@@ -348,17 +354,17 @@ final class BrushService {
                 session.requestPalette = false;
                 return preview(action.equals("suggest_open"));
             }
+            case "undo_delete" -> {
+                if (session.deletions.undo(session.brush)) player.inventoryMenu.broadcastChanges();
+                return preview(false);
+            }
             case "load", "delete_mix" -> {
                 // An index can point to a different mix after another save. Match the exact entry.
                 var selected = request.settings();
                 if (request.id() != session.revision || selected == null) return preview(false);
                 var entry = new BrushPreset(selected,request.controls());
                 if (action.equals("delete_mix")) {
-                    if (BrushMemory.deleteMix(session.brush,entry)) {
-                        var recent = MIXES.get(session.brush);
-                        if (recent != null) recent.remove(selected.wheelMode(),selected);
-                        player.inventoryMenu.broadcastChanges();
-                    }
+                    if (session.deletions.delete(session.brush,entry)) player.inventoryMenu.broadcastChanges();
                     return preview(false);
                 }
                 if (!BrushMemory.entries(session.brush).contains(entry)
@@ -406,6 +412,7 @@ final class BrushService {
 
     private boolean savePreset(BrushPreset entry) {
         if (!BrushMemory.save(session.brush,entry)) return false;
+        session.deletions.clear();
         player.inventoryMenu.broadcastChanges();
         ToolItem.feedback(player, "Saved to this Paintbrush");
         return true;
@@ -468,6 +475,7 @@ final class BrushService {
                 session.settings = null;
                 session.latest = null;
                 session.palettes.clear();
+                session.deletions.clear();
                 session.anchor = null;
                 session.automaticMix = false;
                 session.revision = ++sequence;
@@ -612,7 +620,7 @@ final class BrushService {
         session.latest = new BrushPreview(session.revision,label(),session.settings,blocks,quote.costs(),
                 BrushStock.visible(quote.stock(),quote.costs(),player.isCreative(),WorkshopStates.materials()),
                 player.isCreative(),quote.message(),open,quote.blocked(),
-                direction(selection.normals().get(anchor.getKey())), anchor.getValue().block(),support,session.requestPalette,loaded);
+                direction(selection.normals().get(anchor.getKey())), anchor.getValue().block(),support,session.requestPalette,loaded,session.deletions.available());
         // Even an identical client mix needs only one request per automatic draft.
         session.requestPalette = false;
         return session.latest;

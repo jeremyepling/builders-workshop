@@ -11,7 +11,7 @@ public record BrushPreview(long id, String label, BrushSettings settings, Map<Po
                            Map<String,Integer> costs, Map<String,Integer> stock,
                            boolean creative, String message, boolean open, Set<Point> blocked,
                            Direction face, String source, Support support, boolean requestPalette,
-                           BrushPreset loaded) {
+                           BrushPreset loaded, boolean canUndoDelete) {
     /** An automatic swatch can land in any selected cell. Explicit choices use the final plan. */
     public record Support(boolean supportsFalling, boolean clearAbove) {
         public boolean allows(Block block) {
@@ -25,7 +25,7 @@ public record BrushPreview(long id, String label, BrushSettings settings, Map<Po
                         boolean creative, String message, boolean open, Set<Point> blocked,
                         Direction face, String source, Support support, boolean requestPalette) {
         this(id,label,settings,blocks,costs,stock,creative,message,open,blocked,face,source,
-                support,requestPalette,null);
+                support,requestPalette,null,false);
     }
 
     public BrushPreview(long id, String label, BrushSettings settings, Map<Point,String> blocks,

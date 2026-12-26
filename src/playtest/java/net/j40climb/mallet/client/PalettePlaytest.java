@@ -63,7 +63,6 @@ final class PalettePlaytest {
     private final Set<Map<Point, String>> layouts = new HashSet<>();
     private BrushPreview preview, original, stoneGradient, committed;
     private BrushPreview opening, patches, saved, kept;
-    private List<BrushSettings> shelf;
     private long stoneSeed;
     private Set<String> supportedFaces;
 
@@ -101,7 +100,7 @@ final class PalettePlaytest {
         gradient("teal", "light_blue_concrete", "dark_prismarine");
         worldHistory();
         missingPalettes();
-        scrollPalettes();
+        compactPalettes();
         legacyCoverage();
         savedRows();
         shorterSavedRow();
@@ -299,15 +298,13 @@ final class PalettePlaytest {
         });
         if (first) {
             pattern("patches");
-            openPalettes();
-            test.click("save the original Patches palette", 130, 233);
+            test.click("star the original Patches palette", BrushPlaytest.SAVE_X, BrushPlaytest.SAVED_Y);
             revision("save Patches without editing the preview", next -> {
                 patches = preview;
                 require(next.settings().pattern().equals("patches"), "Expected the chosen Patches pattern");
                 samePreview(patches, next);
             });
             test.server("the brush carries one complete Patches palette", p -> checkMemory(p, patches));
-            test.back("return from the first saved palette");
             suggestionHistory();
         }
         pattern("vertical");
@@ -1074,9 +1071,9 @@ final class PalettePlaytest {
             return true;
         });
         openPalettes();
-        test.frame("palette-duplicate-strip", image -> selectedRow(image, 0) && stoneStrip(image, 81)
-                && BrushPlaytest.buttonFace(image, 10, 233) && BrushPlaytest.buttonFace(image, 93, 233));
-        test.click("restore Patches with the same seven colors", 45, 233);
+        test.frame("palette-duplicate-strip", image -> BrushPlaytest.subpage(image) && stoneStrip(image, allSavedRowY(0))
+                && !BrushPlaytest.mint(image, 6, allSavedRowY(0)));
+        clickAllSaved("restore Patches with the same seven colors", 0);
         revision("identical colors still restore the saved Patches layout", next -> samePreview(patches, next));
         test.undoPattern("undo the same-strip Patches load");
         revision("restore the exact Gradient and its anchors", next -> samePreview(stoneGradient, next));
@@ -1087,7 +1084,7 @@ final class PalettePlaytest {
         shuffleGradient(1);
         savedPalettes();
         openPalettes();
-        test.click("restore the remaining Patches snapshot", 45, 233);
+        clickAllSaved("restore the remaining Patches snapshot", 0);
         revision("restore the saved pattern, seed and colors", next -> samePreview(patches, next));
         pattern("vertical");
         test.client("restore the original stone Gradient for Apply", mc -> {
@@ -1103,13 +1100,25 @@ final class PalettePlaytest {
             int y = allSavedY(editor.savedCount());
             return PlaytestInput.click(editor, 45 * editor.scale(), y * editor.scale());
         });
+        test.client("show the All saved page", mc ->
+                screen(mc) instanceof BrushScreen editor && editor.showingAllSaved());
     }
 
-    private static int allSavedY(int count) { return 171 + 22 * Math.min(count, 4); }
+    private static int allSavedY(int count) { return savedRowY(Math.min(count, 4)); }
+
+    private static int allSavedRowY(int row) {
+        return BrushLayout.ALL_SAVED_TOP + row * BrushLayout.TILE + BrushLayout.TILE / 2;
+    }
+
+    private void clickAllSaved(String name, int row) {
+        test.click(name, 15, allSavedRowY(row));
+        test.client("loading the saved row returns directly to the working palette", mc ->
+                screen(mc) instanceof BrushScreen editor && !editor.showingAllSaved());
+    }
 
     private void loadFirstPalette(String action, Supplier<BrushSettings> settings) {
         openPalettes();
-        test.click(action, 45, 233);
+        clickAllSaved(action, 0);
         test.client("receive the explicitly loaded treatment", mc -> {
             var next = ((BrushScreen) screen(mc)).preview();
             if (!next.settings().equals(settings.get())) return false;
@@ -1118,42 +1127,32 @@ final class PalettePlaytest {
         });
     }
 
-    private void selectRow(String name, int row) {
-        test.click(name, 50, 81 + row * 30);
+    private static boolean savedOutline(NativeImage image, int top, int swatches) {
+        int right = 6 + 18 * Math.min(9, swatches + 1) - 1;
+        for (int x = 6; x <= right; x++) {
+            if (!BrushPlaytest.mint(image, x, top) || !BrushPlaytest.mint(image, x, top + 17)) return false;
+        }
+        for (int y = top + 1; y < top + 17; y++) {
+            if (!BrushPlaytest.mint(image, 6, y) || !BrushPlaytest.mint(image, right, y)) return false;
+        }
+        return true;
     }
 
-    private static boolean selectedRow(NativeImage image, int row) {
-        return BrushPlaytest.subpage(image) && BrushPlaytest.mint(image, 5, 81 + row * 30)
-                && !BrushPlaytest.mint(image, 6, 81 + row * 30);
-    }
-
-    private static boolean savedActionInk(NativeImage image, int left, int top, int width, boolean enabled) {
-        int shade = enabled ? 0xf5 : 0x99;
-        int pixels = 0;
-        for (int y = top + 4; y < top + 12; y++) for (int x = left; x < left + width; x++)
-            if (BrushPlaytest.gray(image, x, y, shade)) pixels++;
-        return pixels > 5;
+    private static boolean fullSavedOutline(NativeImage image, int row, int swatches) {
+        return BrushPlaytest.subpage(image) && savedOutline(image, allSavedRowY(row) - 9, swatches);
     }
 
     private void unchangedPreview() {
         test.client("browsing leaves the preview untouched", mc -> {
-            require(((BrushScreen) screen(mc)).preview().equals(preview), "Preview changed before Load palette");
+            var editor = (BrushScreen) screen(mc);
+            require(editor.preview().equals(preview), "Browsing changed the preview");
             verifyTerrain(preview);
             return true;
         });
     }
 
-    private void menuFrame(String name, int selected) {
-        test.frame(name, image -> selectedRow(image, selected)
-                && BrushPlaytest.buttonFace(image, 6, 81 + (1 - selected) * 30)
-                && BrushPlaytest.buttonFace(image, 10, 233)
-                && (!preview.settings().gradient() || painted(image, true)));
-        unchangedPreview();
-    }
-
     private void savedPalettes() {
-        openPalettes();
-        test.click("save the chosen Gradient palette", 130, 233);
+        test.click("star the chosen Gradient palette", BrushPlaytest.SAVE_X, BrushPlaytest.SAVED_Y);
         revision("save the current palette without leaving the editor", next -> {
             saved = preview;
             samePreview(saved, next);
@@ -1161,10 +1160,8 @@ final class PalettePlaytest {
         });
         test.server("both Texture palettes are saved newest first", p -> checkMemory(p, saved, patches));
         test.waitForActionBar();
-        menuFrame("palette-saved-palettes", 0);
-        selectRow("select the older Patches palette", 1);
-        menuFrame("palette-saved-patches", 1);
-        selectRow("return to the newest Gradient palette", 0);
+        openPalettes();
+        test.frame("palette-saved-palettes", image -> fullSavedOutline(image, 0, 7) && stoneStrip(image, allSavedRowY(1)));
         unchangedPreview();
         test.back("return home from Saved palettes");
 
@@ -1198,13 +1195,12 @@ final class PalettePlaytest {
         });
         crossModeLoad();
         openPalettes();
-        menuFrame("palette-load-reopened", 0);
-        test.click("request deletion of the newest Gradient palette", 85, 267);
-        test.server("the palette remains until confirmation", p -> checkMemory(p, saved, patches));
-        test.click("confirm deletion of the Gradient palette", 130, 267);
-        revision("delete the saved Gradient while preserving its live preview", next -> {
-            samePreview(saved, next);
-        });
+        test.frame("palette-load-reopened", image -> fullSavedOutline(image, 0, 7));
+        test.click("delete the newest Gradient palette in place", 159, allSavedRowY(0));
+        revision("delete the saved Gradient while preserving its live preview", next -> samePreview(saved, next));
+        test.client("deleting Gradient leaves All saved open", mc ->
+                screen(mc) instanceof BrushScreen editor && editor.showingAllSaved());
+        unchangedPreview();
         test.server("Delete removed only the Gradient", p -> checkMemory(p, patches));
         test.back("return from Saved palettes after Delete");
     }
@@ -1212,12 +1208,11 @@ final class PalettePlaytest {
     private void crossModeLoad() {
         pattern("flat");
         openPalettes();
-        menuFrame("palette-before-browse", 0);
-        selectRow("select older Patches from Solid", 1);
-        menuFrame("palette-after-browse", 1);
-        test.server("selection alone preserved saved palettes", p -> checkMemory(p, saved, patches));
+        test.frame("palette-before-browse", image -> BrushPlaytest.subpage(image) && stoneStrip(image, allSavedRowY(1)));
+        unchangedPreview();
+        test.server("browsing preserved saved palettes", p -> checkMemory(p, saved, patches));
         var solid = new BrushPreview[1];
-        test.click("load the selected Patches snapshot from Solid", 45, 233);
+        clickAllSaved("load the Patches snapshot from Solid", 1);
         revision("restore Patches across modes", next -> {
             solid[0] = preview;
             samePreview(patches, next);
@@ -1235,8 +1230,9 @@ final class PalettePlaytest {
         revision("restore the pre-Solid Gradient", next -> samePreview(kept, next));
         test.server("Previous preserved saved palettes", p -> checkMemory(p, saved, patches));
         openPalettes();
-        menuFrame("palette-load-colors", 0);
-        test.click("load the newest colors onto the matching Gradient", 45, 233);
+        test.frame("palette-load-colors", BrushPlaytest::subpage);
+        unchangedPreview();
+        clickAllSaved("load the newest colors onto the matching Gradient", 0);
         revision("the restored Gradient uses its saved strip", next -> {
             samePreview(saved, next);
         });
@@ -1343,19 +1339,18 @@ final class PalettePlaytest {
             return true;
         });
         openPalettes();
-        test.frame("palette-missing-swatch", image -> selectedRow(image, 0)
-                && savedActionInk(image, 6, 224, 81, false) && savedActionInk(image, 6, 259, 166, true));
-        selectRow("select Patches below the other palettes", 2);
-        test.frame("palette-available-patches", image -> selectedRow(image, 2)
-                && BrushPlaytest.buttonFace(image, 10, 233));
-        selectRow("return to the unavailable swatch", 0);
-        unchangedPreview();
-        test.click("delete the unusable palette", 85, 267);
-        test.click("confirm deletion of the unusable palette", 130, 267);
+        test.frame("palette-missing-swatch", image -> BrushPlaytest.subpage(image)
+                && savedRowInk(image, 0, 7, 23) && stoneStrip(image, allSavedRowY(2)));
+        test.client("try to load the unavailable saved palette", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            PlaytestInput.click(editor, 15 * editor.scale(), allSavedRowY(0) * editor.scale());
+            require(editor.showingAllSaved() && editor.preview().equals(preview), "An unavailable entry loaded or closed All saved");
+            return true;
+        });
+        test.click("delete the unusable palette in place", 159, allSavedRowY(0));
         revision("browsing and deleting unavailable colors preserved the draft", next -> samePreview(preview, next));
-        test.frame("palette-after-deletion", image -> selectedRow(image, 0)
-                && BrushPlaytest.buttonFace(image, 10, 233));
-        test.click("use the available colors after deleting the unavailable palette", 45, 233);
+        test.frame("palette-after-deletion", image -> BrushPlaytest.subpage(image) && stoneStrip(image, allSavedRowY(1)));
+        clickAllSaved("use the available colors after deleting the unavailable palette", 0);
         revision("restore the available Paint preset", next -> {
             require(next.settings().equals(available) && !next.blocks().equals(preview.blocks()),
                     "Failed to use the newly selected colors");
@@ -1376,115 +1371,60 @@ final class PalettePlaytest {
         return BrushSettings.defaults("gradient", colors, seed).withColors(colors);
     }
 
-    private void scrollDown() {
-        test.client("scroll one row down over the palette list", mc -> {
-            var editor = (BrushScreen) screen(mc);
-            return editor.mouseScrolled(50 * editor.scale(), 120 * editor.scale(), 0, -1);
-        });
-    }
-
-    private static boolean fiveRows(NativeImage image, int selected) {
-        if (!BrushPlaytest.subpage(image)) return false;
-        for (int i = 0; i < 5; i++) {
-            int y = 81 + 30 * i;
-            if (i == selected ? !BrushPlaytest.mint(image, 5, y) : !BrushPlaytest.buttonFace(image, 6, y))
-                return false;
+    private static boolean savedRowInk(NativeImage image, int row, int left, int right) {
+        int center = allSavedRowY(row);
+        for (int y = center - 7; y <= center + 7; y++) {
+            for (int x = left; x < right; x++) {
+                if (!BrushPlaytest.gray(image, x, y, 0x20)) return true;
+            }
         }
-        return painted(image, true);
+        return false;
     }
 
-    private boolean listMemory(ServerPlayer player) {
-        DimensionProbe.brushMemory(player.getMainHandItem(), shelf);
-        require(matches(player.level(), null), "Browsing or loading a palette changed the wall");
-        return true;
-    }
-
-    private void clickTrack(int y) {
-        // A render or retry between movement and click would conceal a stale render-time mouse position.
-        test.client("move and click the scrollbar at y=" + y + " in one tick", mc -> {
-            var editor = (BrushScreen) screen(mc);
-            PlaytestInput.move(mc, 168 * editor.scale(), y * editor.scale());
-            require(PlaytestInput.clickHovered(mc), "Scrollbar ignored the click");
-            return true;
-        });
-    }
-
-    private void checkScrollbar() {
-        selectRow("select the second palette before moving the scrollbar", 1);
-        test.client("hover the first row before clicking the bottom of the track", mc -> {
-            var editor = (BrushScreen) screen(mc);
-            PlaytestInput.move(mc, 6 * editor.scale(), 80 * editor.scale());
-            return true;
-        });
-        test.frame("palette-track-hover", image -> selectedRow(image, 1)
-                && BrushPlaytest.gray(image, 6, 80, 0x52) && BrushPlaytest.gray(image, 169, 70, 0xbc));
-        clickTrack(210);
-        test.frame("palette-track-bottom", image -> fiveRows(image, -1)
-                && BrushPlaytest.gray(image, 169, 70, 0x47) && BrushPlaytest.gray(image, 169, 211, 0xbc)
-                && savedActionInk(image, 6, 224, 81, false) && savedActionInk(image, 6, 259, 166, false));
-        clickTrack(70);
-        test.frame("palette-track-top", image -> fiveRows(image, 1)
-                && BrushPlaytest.gray(image, 169, 70, 0xbc) && BrushPlaytest.gray(image, 169, 211, 0x47)
-                && BrushPlaytest.buttonFace(image, 10, 233) && BrushPlaytest.buttonFace(image, 10, 267));
-        unchangedPreview();
-    }
-
-    private void scrollPalettes() {
+    private void compactPalettes() {
         var rows = List.of(ramp("calcite", "deepslate", 81), ramp("birch_planks", "dark_oak_wood", 82),
                 ramp("red_wool", "nether_bricks", 83), ramp("lime_wool", "green_concrete", 84),
                 ramp("light_blue_concrete", "dark_prismarine", 85), ramp("light_blue_wool", "blue_concrete", 86),
-                ramp("pink_wool", "purple_concrete", 87), ramp("yellow_wool", "orange_terracotta", 88));
-        test.server("add eight distinct ramps to the same brush", p -> {
+                ramp("pink_wool", "purple_concrete", 87), ramp("yellow_wool", "orange_terracotta", 88),
+                ramp("white_wool", "gray_wool", 89), ramp("lime_concrete", "green_wool", 90));
+        var expected = new ArrayList<BrushSettings>();
+        test.server("fill the compact All saved page with twelve entries", p -> {
             require(rows.stream().map(BrushSettings::paletteStrip).distinct().count() == rows.size()
                     && rows.stream().allMatch(s -> s.mix().size() == 7 && WorkshopStates.unavailable(s) == null),
-                    "Expected eight complete and distinct color strips");
-            var ordered = new ArrayList<>(rows);
-            ordered.addAll(BrushMemory.mixes(p.getMainHandItem()));
-            shelf = List.copyOf(ordered);
+                    "Expected complete and distinct color strips");
+            expected.addAll(rows);
+            expected.addAll(BrushMemory.mixes(p.getMainHandItem()));
+            require(expected.size() == 12, "Expected twelve entries including the two earlier presets");
             DimensionProbe.savePalettes(p, rows.reversed().toArray(BrushSettings[]::new));
+            DimensionProbe.brushMemory(p.getMainHandItem(), expected);
             return true;
         });
-        test.client("receive all rows in their saved order", mc -> BrushMemory.mixes(mc.player.getMainHandItem()).equals(shelf));
+        test.client("receive all twelve rows in their saved order", mc ->
+                BrushMemory.mixes(mc.player.getMainHandItem()).equals(expected));
         test.openEditor();
         test.client("frame the restored canvas for palette browsing", mc -> {
             preview = ((BrushScreen) screen(mc)).preview();
             PlaytestInput.move(mc, 300, 150);
             return true;
         });
-        pattern("vertical");
         openPalettes();
-        test.click("load the top stone strip onto the Gradient", 45, 233);
-        revision("the list initially selects the newest palette", next -> {
-            require(next.settings().equals(rows.getFirst()), "Wrong initial palette");
-            verifyTerrain(next);
+        test.frame("palette-list-twelve", image -> {
+            if (!BrushPlaytest.subpage(image)) return false;
+            for (int row = 0; row < 12; row++) if (!savedRowInk(image, row, 7, 23)) return false;
+            return true;
         });
-        test.waitForActionBar();
-        openPalettes();
-        test.frame("palette-list", image -> fiveRows(image, 0) && BrushPlaytest.gray(image, 169, 70, 0xbc)
-                && BrushPlaytest.gray(image, 169, 211, 0x47) && savedActionInk(image, 91, 224, 81, false));
-        checkScrollbar();
-        scrollDown();
-        scrollDown();
-        test.frame("palette-list-offscreen", image -> fiveRows(image, -1)
-                && savedActionInk(image, 6, 224, 81, false) && savedActionInk(image, 6, 259, 166, false));
-        // The sixth entry starts offscreen. It moves from visible row four to three as we scroll.
-        selectRow("select the blue palette", 3);
-        test.frame("palette-list-selected", image -> fiveRows(image, 3) && BrushPlaytest.buttonFace(image, 10, 233));
-        test.click("open Delete confirmation for blue", 85, 267);
-        test.frame("palette-list-confirm", image -> fiveRows(image, 3) && BrushPlaytest.gray(image, 88, 261, 0x20));
-        scrollDown();
-        test.frame("palette-list-scrolled", image -> fiveRows(image, 2) && BrushPlaytest.gray(image, 169, 70, 0x47)
-                && BrushPlaytest.buttonFace(image, 88, 261) && BrushPlaytest.buttonFace(image, 10, 233));
         unchangedPreview();
-        test.server("scrolling cancelled Delete without changing palettes", this::listMemory);
-        test.click("load the selected blue strip without reselecting it", 45, 233);
-        revision("Load follows the selected palette across scroll positions", next -> {
-            require(next.settings().equals(rows.get(5))
+        clickAllSaved("load the twelfth entry directly from All saved", 11);
+        revision("the twelfth row loads its exact saved settings", next -> {
+            require(next.settings().equals(expected.getLast())
                     && !next.blocks().equals(preview.blocks()), "Loaded the wrong row");
             verifyTerrain(next);
         });
-        test.server("loading colors preserved the shelf", this::listMemory);
-        test.cancelPreview("close the scrolled palette preview");
+        test.server("loading colors preserved the shelf and the blank canvas", p -> {
+            DimensionProbe.brushMemory(p.getMainHandItem(), expected);
+            return matches(p.level(), null);
+        });
+        test.cancelPreview("close the compact palette preview");
     }
 
     private void legacyCoverage() {
@@ -1610,8 +1550,8 @@ final class PalettePlaytest {
                     "The draft already matches the pencil target");
             return true;
         });
-        hoverSavedRow("reveal the saved palette's pencil", index, BrushPlaytest.cellCenter(6));
-        test.click("open the saved palette directly with its pencil", BrushPlaytest.cellCenter(6), savedRowY(index));
+        hoverSavedRow("reveal the saved palette's pencil", index, 141);
+        test.click("open the saved palette directly with its pencil", 141, savedRowY(index));
         revision("the pencil restores the exact settings including noise", next -> samePreview(locks.get(index), next));
         test.client("the editor shows a copy with the requested saved pins", mc -> {
             var editor = (BrushScreen) screen(mc);
@@ -1652,11 +1592,11 @@ final class PalettePlaytest {
     }
 
     private static int savedRowY(int row) {
-        return savedRowTop(row) + BrushLayout.ROW_HEIGHT / 2;
+        return savedRowTop(row) + BrushLayout.TILE / 2;
     }
 
     private static int savedRowTop(int row) {
-        return BrushLayout.LOCKS_TOP + BrushLayout.ROW_STEP * row;
+        return BrushLayout.SAVED_TOP + BrushLayout.TILE * row;
     }
 
     private static boolean automaticRow(NativeImage image, int pins) {
@@ -1938,7 +1878,7 @@ final class PalettePlaytest {
         });
         chooseAutomaticAnchor(0, "minecraft:calcite", "calcite");
         openPalettes();
-        test.click("load the explicitly unpinned treatment", 45, 233);
+        clickAllSaved("load the explicitly unpinned treatment", 0);
         revision("Load restores the saved unpinned colors", next -> samePreview(shelf.getFirst(), next));
         test.client("loading the zero pin mask leaves the first swatch automatic", mc -> {
             checkAutomaticPins((BrushScreen) screen(mc), 0);
@@ -2281,31 +2221,21 @@ final class PalettePlaytest {
         if (!BrushPlaytest.home(image)) return false;
         for (int row = 0; row < 4; row++) {
             int top = savedRowTop(row);
-            int background = 0x202020;
-            if (row == selected) {
-                for (int x = 5; x <= 168; x++) {
-                    if (!BrushPlaytest.mint(image, x, top) || !BrushPlaytest.mint(image, x, top + 19)) return false;
-                }
-                for (int y = top + 1; y < top + 19; y++) {
-                    if (!BrushPlaytest.mint(image, 5, y) || !BrushPlaytest.mint(image, 168, y)
-                            || sidebarPixel(image, 6, y) != background || sidebarPixel(image, 167, y) != background) return false;
-                }
-            }
+            if ((row == selected) != savedOutline(image, top, 5)) return false;
             boolean pattern = false;
-            for (int y = top + 2; y < top + 18; y++) {
-                for (int x = 97; x < 113; x++) pattern |= sidebarPixel(image, x, y) != background;
+            for (int y = top + 1; y < top + 17; y++) {
+                for (int x = 97; x < 113; x++) pattern |= sidebarPixel(image, x, y) != 0x202020;
             }
-            if (!pattern) return false;
-            for (int left : List.of(114, 132)) {
-                int buttonFace = row == hovered ? 0x393939 : background;
-                if (sidebarPixel(image, left, top + 1) != buttonFace
-                        || sidebarPixel(image, left + 17, top + 18) != buttonFace) return false;
+            if (!pattern || !BrushPlaytest.gray(image, 114, top + 1, 0x20)) return false;
+            for (int left : List.of(132, 150)) {
+                int buttonFace = row == hovered ? 0x393939 : 0x202020;
+                if (sidebarPixel(image, left, top) != buttonFace
+                        || sidebarPixel(image, left + 17, top + 17) != buttonFace) return false;
                 boolean ink = false;
-                for (int y = top + 2; y < top + 18; y++)
+                for (int y = top + 1; y < top + 17; y++)
                     for (int x = left; x < left + 18; x++) ink |= sidebarPixel(image, x, y) != buttonFace;
                 if (ink != (row == hovered)) return false;
             }
-            if (!BrushPlaytest.gray(image, 150, top + 1, 0x20)) return false;
         }
         int text = 0;
         for (int y = allSavedY(5) - 5; y <= allSavedY(5) + 5; y++)
@@ -2313,17 +2243,10 @@ final class PalettePlaytest {
         return text > 5;
     }
 
-    private void deleteSavedRow(List<BrushPreview> entries, int index, int count) {
-        int button = BrushPlaytest.cellCenter(Math.min(count + 1, 7) + 1);
-        hoverSavedRow("reveal the saved row's delete shortcut", index, button);
-        test.click("open Delete confirmation for the exact saved palette", button, savedRowY(index));
-        test.server("opening confirmation does not delete a saved entry", p -> {
-            require(BrushMemory.mixes(p.getMainHandItem()).equals(entries.stream().map(BrushPreview::settings).toList()),
-                    "The row's X deleted an entry before confirmation");
-            return true;
-        });
-        test.click("confirm deletion of the selected saved palette", 130, 267);
-        revision("deleting a saved palette does not edit the working preview", next -> {
+    private void deleteSavedRow(List<BrushPreview> entries, int index) {
+        hoverSavedRow("reveal the saved row's delete shortcut", index, 159);
+        test.click("delete the exact recent palette", 159, savedRowY(index));
+        revision("deleting a saved palette does not edit the working preview or open a new page", next -> {
             samePreview(preview, next);
             entries.remove(index);
         });
@@ -2332,10 +2255,10 @@ final class PalettePlaytest {
                     "Delete removed the wrong saved palette or reordered the list");
             return true;
         });
-        test.back("return home from the saved-palette page after deletion");
-        test.client("receive the updated home Saved list", mc -> {
+        test.client("receive the updated Saved list on Home", mc -> {
             var editor = (BrushScreen) screen(mc);
             if (editor.savedCount() != entries.size()) return false;
+            require(!editor.showingAllSaved() && editor.selectedSaved() == -1, "Delete entered comparison or All saved");
             checkSavedRows(editor, entries);
             return true;
         });
@@ -2409,10 +2332,9 @@ final class PalettePlaytest {
         saveCurrent(locks);
         shuffleSavedNoise();
         saveCurrent(locks);
-        test.frame("palette-saved-four-and-all", image -> savedRowsFrame(image, -1, -1) && savedStar(image, 0xffd36a));
+        test.frame("palette-saved-four-and-all", image -> savedRowsFrame(image, 0, -1) && savedStar(image, 0xffd36a));
         openPalettes();
-        test.frame("palette-saved-all-five", image -> selectedRow(image, 0)
-                && !BrushPlaytest.gray(image, 105, 201, 0x20));
+        test.frame("palette-saved-all-five", image -> fullSavedOutline(image, 0, 5) && savedRowInk(image, 4, 7, 23));
         test.back("return from All saved to the four-entry sidebar");
         var draft = new BrushPreview[1];
         test.editPalette();
@@ -2434,13 +2356,44 @@ final class PalettePlaytest {
         });
         compare(locks, 1);
         test.frame("palette-saved-comparison", image -> savedRowsFrame(image, 1, -1));
-        hoverSavedRow("reveal pencil and Delete at the right edge", 0, 168);
+        hoverSavedRow("reveal pencil and Delete alongside the strip", 0, 123);
         test.frame("palette-saved-actions-hover", image -> savedRowsFrame(image, 1, 0));
         reopenComparison(locks, 1);
-        test.returnToDraft("return directly to the independent unsaved working draft");
-        revision("reopening the saved comparison preserved the exact working draft", next -> samePreview(draft[0], next));
+        var beforeDelete = new ArrayList<BrushPreset>();
+        test.server("record the exact five recent and older presets before deleting the comparison", p -> {
+            beforeDelete.addAll(BrushMemory.entries(p.getMainHandItem()));
+            require(beforeDelete.size() == 5, "Expected five saved entries");
+            return true;
+        });
+        hoverSavedRow("reveal Delete on the current comparison", 1, 159);
+        test.click("delete the saved entry being compared", 159, savedRowY(1));
+        revision("deleting the comparison leaves its exact preview active", next -> samePreview(locks.get(1), next));
+        test.server("the compared entry alone was removed before returning to the draft", p -> {
+            var remaining = new ArrayList<>(beforeDelete);
+            remaining.remove(1);
+            require(BrushMemory.entries(p.getMainHandItem()).equals(remaining)
+                    && matches(p.level(), null), "The comparison survived Delete or the wrong entry was removed");
+            return true;
+        });
+        test.client("the deleted comparison retains its original preview and pins", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            if (editor.savedCount() != 4) return false;
+            samePreview(locks.get(1), editor.preview());
+            checkAutomaticPins(editor, 3);
+            return true;
+        });
+        test.returnToDraft("return directly to the independent unsaved draft after deleting the comparison");
+        revision("deleting the comparison preserved the exact hidden working draft", next -> samePreview(draft[0], next));
+        test.click("restore the deleted comparison without selecting it", 127, BrushPlaytest.SAVED_Y);
+        revision("Delete Undo preserves the restored working draft", next -> samePreview(draft[0], next));
+        test.server("Delete Undo restores the compared entry at its exact index", p -> {
+            require(BrushMemory.entries(p.getMainHandItem()).equals(beforeDelete),
+                    "Undo lost or reordered the compared entry");
+            return true;
+        });
         test.client("the restored draft retains only its two explicit pins", mc -> {
             var editor = (BrushScreen) screen(mc);
+            if (editor.savedCount() != locks.size()) return false;
             require(editor.selectedSaved() == -1, "Return left the saved comparison active");
             checkAutomaticPins(editor, 1 | 1 << 1);
             checkSavedRows(editor, locks);
@@ -2452,7 +2405,7 @@ final class PalettePlaytest {
                     && matches(p.level(), null), "The pencil changed a saved palette or the wall");
             return true;
         });
-        deleteSavedRow(locks, 2, 5);
+        deleteSavedRow(locks, 2);
         test.cancelPreview("cancel the working preview with four saved entries remaining");
         test.openEditor();
         test.client("a new selection samples a fresh palette and keeps every saved entry", mc -> {
@@ -2479,24 +2432,15 @@ final class PalettePlaytest {
     }
 
     private void saveSnapshot(List<BrushPreview> shelf, String name) {
-        openPalettes();
-        test.click("save snapshot " + name, 130, 233);
-        revision("saving " + name + " does not edit the preview", next -> {
-            samePreview(preview, next);
-            shelf.addFirst(next);
-        });
-        test.server("record " + name + " separately on the brush", p -> checkMemory(p, shelf.toArray(BrushPreview[]::new)));
-        test.client("receive " + name + " in saved order", mc ->
-                BrushMemory.mixes(mc.player.getMainHandItem()).equals(shelf.stream().map(BrushPreview::settings).toList()));
-        test.frame("palette-snapshot-" + name, image -> selectedRow(image, 0) && savedActionInk(image, 91, 224, 81, false));
-        test.back("return home after saving " + name);
+        saveCurrent(shelf);
+        test.frame("palette-snapshot-" + name, image -> BrushPlaytest.home(image) && savedStar(image, 0xffd36a)
+                && savedOutline(image, savedRowTop(0), preview.settings().paletteStrip().size()));
     }
 
     private void loadSnapshot(List<BrushPreview> shelf, int row, boolean pinned) {
         openPalettes();
-        selectRow("choose saved snapshot at row " + row, row);
         unchangedPreview();
-        test.click("restore snapshot " + row, 45, 233);
+        clickAllSaved("restore snapshot " + row, row);
         revision("restore the exact noise and wall from row " + row, next -> samePreview(shelf.get(row), next));
         test.client("restore the base and slot-specific pins from row " + row, mc -> {
             var editor = (BrushScreen) screen(mc);
@@ -2566,6 +2510,7 @@ final class PalettePlaytest {
                     "Wrong generator or pin controls saved on the brush: " + entries);
             return true;
         });
+        savedDeleteHistory(original);
         for (int row : List.of(2, 1)) {
             var before = new BrushPreview[1];
             test.cancelPreview("clear the selection before loading row " + row);
@@ -2619,6 +2564,79 @@ final class PalettePlaytest {
         test.cancelPreview("leave saved snapshot checks without applying");
     }
 
+    private void savedDeleteHistory(ItemStack[] original) {
+        var expected = new ArrayList<BrushPreset>();
+        test.client("record exact identity for all three snapshots before deleting", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            expected.addAll(BrushMemory.entries(original[0]));
+            require(expected.size() == 3 && expected.get(0).settings().equals(expected.get(1).settings())
+                    && !expected.get(0).controls().equals(expected.get(1).controls())
+                    && editor.pinned(0) && !editor.pinned(1), "Need two settings-identical entries and the active unpinned variant");
+            return true;
+        });
+        hoverSavedRow("reveal the Delete action on the settings-identical recent row", 1, 159);
+        test.click("delete the settings-identical row with the other pin mask from Home", 159, savedRowY(1));
+        revision("deleting the other mask leaves the active draft alone", next -> {
+            samePreview(preview, next);
+            expected.remove(1);
+        });
+        verifySavedEntries(expected, false, "deleting the other pin mask");
+        openPalettes();
+        test.click("delete a second snapshot in All saved", 159, allSavedRowY(1));
+        revision("the second delete also preserves the working snapshot", next -> {
+            samePreview(preview, next);
+            expected.remove(1);
+        });
+        verifySavedEntries(expected, true, "the second delete");
+        test.click("undo the second deletion in All saved", 163, 33);
+        revision("restore the second deleted snapshot first", next -> {
+            samePreview(preview, next);
+            expected.add(1, BrushMemory.entries(original[0]).get(2));
+        });
+        verifySavedEntries(expected, true, "the first Undo");
+        test.back("return to Home with the earlier deletion still available to Undo");
+        test.click("undo the earlier deletion from Home", 127, BrushPlaytest.SAVED_Y);
+        revision("restore the mask-specific snapshot at its original index", next -> {
+            samePreview(preview, next);
+            expected.add(1, BrushMemory.entries(original[0]).get(1));
+        });
+        verifySavedEntries(expected, false, "the second Undo");
+        test.client("a third Delete Undo is unavailable", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            require(!editor.preview().canUndoDelete(), "The exhausted Delete history still reported an available Undo");
+            return true;
+        });
+        openPalettes();
+        test.frame("palette-saved-pin-identity", image -> fullSavedOutline(image, 0, 5)
+                && !BrushPlaytest.mint(image, 6, allSavedRowY(1)));
+        clickAllSaved("load the restored snapshot with the interior pin", 1);
+        revision("the restored row matches the live treatment but changes its pin controls", next -> samePreview(preview, next));
+        test.client("the loaded row has the exact alternate pin mask", mc -> {
+            checkAutomaticPins((BrushScreen) screen(mc), 3);
+            return true;
+        });
+        test.frame("palette-saved-pin-identity-loaded", image -> BrushPlaytest.home(image)
+                && savedOutline(image, savedRowTop(1), 5)
+                && !BrushPlaytest.mint(image, 6, savedRowY(0)));
+    }
+
+    private void verifySavedEntries(List<BrushPreset> entries, boolean allSaved, String action) {
+        test.server("verify saved order and exact presets after " + action, p -> {
+            require(BrushMemory.entries(p.getMainHandItem()).equals(entries) && matches(p.level(), null),
+                    "Saved history changed the wrong entry, controls, order, or canvas after " + action);
+            return true;
+        });
+        test.client("receive unchanged draft and the saved entries after " + action, mc -> {
+            if (!BrushMemory.entries(mc.player.getMainHandItem()).equals(entries)) return false;
+            var editor = (BrushScreen) screen(mc);
+            require(editor.showingAllSaved() == allSaved && editor.selectedSaved() == -1 && editor.savedCount() == entries.size(),
+                    "Saved history changed the page or entered comparison after " + action);
+            require(editor.preview().equals(preview), "Saved history changed the live preview after " + action);
+            checkAutomaticPins(editor, 1);
+            return true;
+        });
+    }
+
     private void fiveColorGradient() {
         test.openEditor();
         test.client("start a fresh five-color Blend on the unpainted magenta wall", mc -> {
@@ -2644,20 +2662,20 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-long-saved-idle", image -> {
-            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 132, savedRowTop(0) + 1, 0x20)
+            if (!BrushPlaytest.home(image) || !savedOutline(image, savedRowTop(0), 7)
                     || BrushPlaytest.gray(image, 140, savedRowY(0), 0x20)) return false;
             for (int x = 0; x < seventh.length; x++) seventh[x] = sidebarPixel(image, 115 + x, savedRowY(0));
             return true;
         });
-        hoverSavedRow("reveal actions where the long row's pattern was", 0, 168);
+        hoverSavedRow("reveal actions where the long row's pattern was", 0, 123);
         test.frame("palette-long-saved-hover", image -> {
-            int top = savedRowTop(0) + 1;
-            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 132, top, 0x39)
-                    || !BrushPlaytest.gray(image, 150, top, 0x39)) return false;
+            int y = savedRowTop(0) + 1;
+            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 133, y, 0x39)
+                    || !BrushPlaytest.gray(image, 151, y, 0x39)) return false;
             for (int x = 0; x < seventh.length; x++) if (seventh[x] != sidebarPixel(image, 115 + x, savedRowY(0))) return false;
             return true;
         });
-        deleteSavedRow(entries, 0, 7);
+        deleteSavedRow(entries, 0);
         test.removeSwatch("remove the seventh swatch from the unsaved working copy", 6);
         revision("the working draft returns to its original six-swatch treatment", next -> samePreview(six[0], next));
     }
@@ -4095,7 +4113,7 @@ final class PalettePlaytest {
                     ((BrushScreen) screen(mc)).activeColorGroup() == target);
             capture("red-ore-reopened");
             leaveColor("close the red ore picker before deleting the temporary saved treatment");
-            deleteSavedRow(locks, 0, 5);
+            deleteSavedRow(locks, 0);
             openColor("resume color browsing after deleting the temporary saved treatment");
         }
 

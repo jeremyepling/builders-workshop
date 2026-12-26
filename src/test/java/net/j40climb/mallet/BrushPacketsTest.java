@@ -186,7 +186,7 @@ class BrushPacketsTest {
                 blocks.put(new Point(i,64,0),palette.get(i % palette.size()));
             var view = new BrushPreview(1,"Surface",settings,blocks,counts,counts,true,"",false,
                     Set.of(new Point(0,64,0),new Point(MAX_CELLS-stride,64,0)),
-                    Direction.DOWN, "minecraft:oak_log[axis=z]", new BrushPreview.Support(stride == 1, stride != 1), true);
+                    Direction.DOWN, "minecraft:oak_log[axis=z]", new BrushPreview.Support(stride == 1, stride != 1), true, null, stride == 1);
             var packet = new BrushPackets.Scoped<>(Result.TYPE,dimension,new Result(view,0,outline,"",54321));
             var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(),RegistryAccess.EMPTY);
             try {
