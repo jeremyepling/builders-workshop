@@ -11,9 +11,9 @@ final class BrushLayout {
 
     static final int TILE = 18, SPRITE = TILE - 2, GRID_WIDTH = TILE * BrushSettings.MAX_MIX;
     static final int LOCK_LEFT = EDGE - 1, LOCK_RIGHT = EDGE + GRID_WIDTH + 1;
-    static final int PATTERN_TOP = 42, PALETTE_TOP = 68;
-    static final int STOPS_TOP = 92, WORKING_TOP = STOPS_TOP + TILE, ACTIONS_TOP = WORKING_TOP + TILE + 7;
-    static final int LOCKS_TOP = ACTIONS_TOP + 45, ROW_HEIGHT = TILE + 2, ROW_STEP = ROW_HEIGHT + 2;
+    static final int PATTERN_HEADER = 23, PATTERN_TOP = 42, PALETTE_HEADER = 68;
+    static final int STOPS_TOP = 92, WORKING_TOP = STOPS_TOP + TILE;
+    static final int LOCKS_HEADER = 141, LOCKS_TOP = 162, ROW_HEIGHT = TILE + 2, ROW_STEP = ROW_HEIGHT + 2;
 
     /** One logical click target. The one-pixel inset belongs to the tile even without a frame. */
     record Square(int x, int y) {
@@ -27,6 +27,10 @@ final class BrushLayout {
 
     static Square cell(int index, int top) {
         return new Square(EDGE + index * TILE, top);
+    }
+
+    static Square command(int header, int fromRight) {
+        return new Square(WIDTH - EDGE - (fromRight + 1) * TILE, header);
     }
 
     static int firstAction(int count) {
@@ -121,6 +125,6 @@ final class BrushLayout {
     }
 
     static boolean canShuffleColors(BrushPalette palette) {
-        return palette.locked.isEmpty() ? palette.steps > 1 : palette.locked.size() < palette.colors.size();
+        return palette.locked.size() < palette.colors.size();
     }
 }

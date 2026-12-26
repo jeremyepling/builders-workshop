@@ -37,6 +37,10 @@ public final class StrokePalettes {
         drafts.clear();
     }
 
+    public boolean hasDraft(String mode) {
+        return drafts.containsKey(BrushSettings.wheelMode(mode));
+    }
+
     /** A uniform wall gets a generated palette. On a mixed wall, show the five most common
      * materials, breaking ties by proximity to the clicked color. */
     static List<String> palette(Collection<Cell> cells, String clicked, boolean creative) {
@@ -58,7 +62,7 @@ public final class StrokePalettes {
         if (mode.equals("texture")) {
             var mix = palette(cells,clicked,creative);
             var sampled = controls.sampled(mix);
-            return mix.size() > 1 ? new Draft(sampled,false)
+            return mix.size() > 1 ? new Draft(sampled.withColors(mix),false)
                     : new Draft(sampled.automaticPalette(creative),true);
         }
         String base = Pigments.sampleItem(clicked, creative);

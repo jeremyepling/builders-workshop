@@ -97,6 +97,7 @@ final class BrushService {
         session.anchor = anchor;
         var source = cells.get(anchor);
         var fallback = forMode(mode,source,sampleSurface);
+        initializeSample = !session.palettes.hasDraft(mode) && (sampleSurface || initializeSample);
         setDraft(session.palettes.resolve(fallback,sampleSurface ? source.block() : null,
                 cells.values(),player.isCreative()));
     }
@@ -279,6 +280,8 @@ final class BrushService {
     private final Engine engine;
     private final ToolItem tool;
     private final Session session;
+    // This response can initialize editor controls once. Merely reopening J must never re-pin a slot.
+    private boolean initializeSample;
 
     private BrushService(ServerPlayer player, ServerLevel level, ToolItem tool, Session session) {
         this.player = player;
@@ -351,6 +354,7 @@ final class BrushService {
             case "edit" -> { return preview(true); }
             case "suggest", "suggest_open" -> {
                 validate(request.settings());
+                initializeSample = session.latest.loaded() != null;
                 setDraft(new Draft(request.settings(), true));
                 session.requestPalette = false;
                 return preview(action.equals("suggest_open"));
@@ -451,6 +455,7 @@ final class BrushService {
     }
 
     private Draft defaults(Cell c, String mode, boolean sample) {
+        initializeSample = true;
         String base = Pigments.sampleItem(c.block(), player.isCreative());
         var offhand = player.getOffhandItem().getItem();
         if (!sample && offhand instanceof BlockItem block) {
@@ -625,6 +630,7 @@ final class BrushService {
         session.binding = PreviewBinding.capture(player,session.revision);
         var selection = session.selection;
         var anchor = selection.cells().entrySet().iterator().next();
+        if (initializeSample && loaded == null) loaded = BrushPreset.sampled(session.settings);
         session.latest = new BrushPreview(session.revision,label(),session.settings,blocks,quote.costs(),
                 BrushStock.visible(quote.stock(),quote.costs(),player.isCreative(),WorkshopStates.materials()),
                 player.isCreative(),quote.message(),open,quote.blocked(),

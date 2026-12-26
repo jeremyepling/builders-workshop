@@ -54,10 +54,10 @@ public final class BrushPlaytest {
     private static final Identifier BRUSH = Identifier.fromNamespaceAndPath(ToolItem.MOD_ID, "paintbrush");
     private static final String RED = "minecraft:red_wool", WHITE = "minecraft:white_wool", BLUE = "minecraft:blue_wool";
     static final BlockPos AIM = new BlockPos(7, 102, 4);
-    static final int SHUFFLE_X = cellCenter(0), NOISE_X = cellCenter(1), LOCK_X = cellCenter(2);
-    static final int SHUFFLE_Y = BrushLayout.ACTIONS_TOP + BrushLayout.TILE / 2;
+    static final int SHUFFLE_X = 127, NOISE_X = 145, LOCK_X = 163;
+    static final int SHUFFLE_Y = 77, NOISE_Y = 32, LOCK_Y = 150;
     static final int WORKING_Y = BrushLayout.WORKING_TOP + BrushLayout.TILE / 2;
-    static final int AUTOMATIC_Y = 101, TRANSPARENT_X = 57, HEADER_Y = 77;
+    static final int AUTOMATIC_Y = 101, TRANSPARENT_X = 145;
     private static BrushPlaytest active;
 
     private record Step(String name, Function<Minecraft, CompletableFuture<Boolean>> action) {}
@@ -384,7 +384,8 @@ public final class BrushPlaytest {
             require(settings.mode().equals("texture") && settings.pattern().equals("blend")
                     && settings.intensity() == 100 && settings.tuning().weight() == 70
                     && screen.paletteSize() == 5 && settings.mix().size() == 5 && settings.mix().stream().distinct().count() == 5
-                    && settings.mix().getFirst().equals(WHITE), "Wrong sample: " + settings);
+                    && settings.mix().getFirst().equals(WHITE) && screen.pinned(0), "Wrong sample: " + settings);
+            for (int i = 1; i < settings.mix().size(); i++) require(!screen.pinned(i), "Sample unexpectedly pinned slot " + i);
             return true;
         });
         swatch("target the second shade of the sample", 1);
@@ -466,7 +467,7 @@ public final class BrushPlaytest {
             require(ground.settings().mix().equals(lockedPaint.settings().mix()), "Ground changed the gradient colors");
             return true;
         });
-        previous("undo the Ground pattern");
+        undoPattern("undo the Ground pattern");
         client("restore every Gradient cell after Ground", mc -> {
             var current = editor(mc).preview();
             if (!current.settings().equals(lockedPaint.settings())) return false;
@@ -709,13 +710,11 @@ public final class BrushPlaytest {
     void automaticSwatch(String name, int slot) { click(name, cellCenter(slot), AUTOMATIC_Y); }
 
     void back(String name) { click(name, cellCenter(0), 33); }
-    void previous(String name) {
-        client(name, mc -> {
-            var screen = editor(mc);
-            boolean solid = screen.preview().settings().mode().equals("paint");
-            return PlaytestInput.click(screen, cellCenter(solid ? 2 : 3) * screen.scale(), SHUFFLE_Y * screen.scale());
-        });
-    }
+    void previous(String name) { click(name, 163, SHUFFLE_Y); }
+
+    void undoPattern(String name) { click(name, 163, NOISE_Y); }
+
+    void returnToDraft(String name) { click(name, 145, LOCK_Y); }
     void apply(String name) { click(name, 123, -13); }
 
     void noAdjustments(String name, int cells) {
@@ -865,7 +864,7 @@ public final class BrushPlaytest {
 
     static boolean home(NativeImage image) {
         // The plain heading and working strip have no backing outside the swatches.
-        for (int y = 69; y < 85; y++) for (int x = 120; x < 172; x++)
+        for (int y = 69; y < 85; y++) for (int x = 80; x < 118; x++)
             if (!gray(image, x, y, 0x20)) return false;
         // At full scale check every edge of the working strip for a selection frame.
         // In the narrow layout fractional scaling can round an edge into the adjacent pixel.
@@ -875,8 +874,7 @@ public final class BrushPlaytest {
             for (int y = 90; y < 130; y++)
                 if (!gray(image, 5, y, 0x20) || !gray(image, 168, y, 0x20)) return false;
         }
-        return panel(image) && gray(image, 5, 119, 0x20) && gray(image, 123, 144, 0x20)
-                && buttonFace(image, 61, 144);
+        return panel(image) && gray(image, 5, 119, 0x20) && buttonFace(image, 155, 77);
     }
 
     static boolean subpage(NativeImage image) {

@@ -430,9 +430,10 @@ final class ControlsPlaytest {
             var expected = PaletteBuilder.blend(anchor, Map.of(), Set.of(), false,
                     BrushColor.MAIN.forPalette(faces, anchor)).roll(5, 0);
             require(!shown.creative() && editor.paletteSize() == 5 && mix.equals(expected)
-                    && mix.stream().distinct().count() == mix.size() && mix.getFirst().equals(anchor)
+                    && mix.stream().distinct().count() == mix.size() && mix.getFirst().equals(anchor) && editor.pinned(0)
                     && mix.contains("minecraft:blue_concrete") && mix.contains("minecraft:lapis_block"),
                     "Unexpected Blue Wool palette " + mix + ", expected " + expected);
+            for (int i = 1; i < mix.size(); i++) require(!editor.pinned(i), "Sample unexpectedly pinned slot " + i);
             return true;
         });
         test.pattern("patches");

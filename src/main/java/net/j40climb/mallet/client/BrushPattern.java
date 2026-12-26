@@ -2,7 +2,6 @@ package net.j40climb.mallet.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.j40climb.mallet.brush.PaletteBuilder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Each pattern has a 16 by 16 thumbnail. Both gradient directions share one icon. */
@@ -162,13 +161,6 @@ enum BrushPattern {
     }
 
     String labelKey() { return this == GRADIENT ? "scheme_gradient" : pattern; }
-
-    PaletteBuilder.Scheme scheme() {
-        return switch (this) {
-            case BLEND, PATCHES, SOLID, RANDOM -> PaletteBuilder.Scheme.BLEND;
-            default -> PaletteBuilder.Scheme.GRADIENT;
-        };
-    }
 
     static BrushPattern of(BrushDraft draft) {
         return of(draft.mode, draft.pattern);

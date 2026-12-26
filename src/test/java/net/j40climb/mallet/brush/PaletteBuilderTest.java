@@ -170,7 +170,7 @@ class PaletteBuilderTest {
         }
     }
 
-    @Test void equallyRankedFacesCanBothAppearInGradientsAndWeathering() {
+    @Test void equallyRankedFacesCanBothAppearInGradients() {
         var faces = new Pigments.Faces() {
             @Override public List<String> materials(boolean creative, BrushSettings.Shape shape) {
                 return List.of("first", "second");
@@ -181,14 +181,11 @@ class PaletteBuilderTest {
         };
         for (var style : PaletteBuilder.Style.values()) {
             var gradients = new HashSet<String>();
-            var weather = new HashSet<String>();
             for (int seed = 1; seed <= 32; seed++) {
                 gradients.add(generate(START, END, 3, seed, Map.of(), Set.of(), true, 1, 1,
                         faces, Scheme.GRADIENT, style, PaletteBuilder.Curve.SMOOTH).get(1));
-                weather.add(PaletteBuilder.weatherEnd(START, Set.of(), true, faces, false, seed));
             }
             assertEquals(Set.of("first", "second"), gradients);
-            assertEquals(gradients, weather);
         }
     }
 

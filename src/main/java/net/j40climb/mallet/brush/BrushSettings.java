@@ -24,14 +24,19 @@ public record BrushSettings(String mode, String pattern, List<String> mix, boole
         public boolean accepts(int value) { return value >= min && value <= max; }
     }
 
-    public record Tuning(int weight, int range, int variation, boolean reversed, boolean ordered) {
+    public record Tuning(int weight, int range, int variation, boolean reversed, boolean ordered, boolean smooth) {
+        // Missing fields on older saved brushes default to false, preserving their noise.
+        public Tuning(int weight, int range, int variation, boolean reversed, boolean ordered) {
+            this(weight, range, variation, reversed, ordered, false);
+        }
+
         public Tuning(int weight, int range, int variation, boolean reversed) {
             this(weight,range,variation,reversed,false);
         }
 
         // Builder stops have an explicit order. Fresh surface samples use the ordinary lightness sort.
         Tuning sampled() {
-            return ordered ? new Tuning(weight,range,variation,false) : this;
+            return ordered ? new Tuning(weight,range,variation,false,false,smooth) : this;
         }
 
         public static final Tuning DEFAULT = new Tuning(70,1,1,false);
@@ -112,7 +117,7 @@ public record BrushSettings(String mode, String pattern, List<String> mix, boole
     /** Replace only colors. Keep placement and the user's direction. */
     public BrushSettings withColors(List<String> colors) {
         var ordered = new Tuning(tuning.weight(), tuning.range(), tuning.variation(),
-                tuning.ordered() ? tuning.reversed() : !tuning.reversed(), true);
+                tuning.ordered() ? tuning.reversed() : !tuning.reversed(), true, tuning.smooth());
         return new BrushSettings(mode,pattern,colors,false,intensity,size,reach,seed,ordered);
     }
 
@@ -128,17 +133,8 @@ public record BrushSettings(String mode, String pattern, List<String> mix, boole
 
     /** The client can supply the active resource pack's faces for the very first stroke. */
     public BrushSettings automaticPalette(boolean creative, Set<String> available, Pigments.Faces faces) {
-        return withColors(PaletteBuilder.generate(mix.getFirst(), null, DEFAULT_MIX_SIZE, 0, Map.of(),
-                available, creative, 1, 1, faces, blend() ? PaletteBuilder.Scheme.BLEND : PaletteBuilder.Scheme.GRADIENT));
-    }
-
-    private boolean blend() {
-        return mode.equals("texture") && (pattern.equals("blend") || pattern.equals("patches") || pattern.equals("random"));
-    }
-
-    private List<String> automaticBlend(boolean creative, Set<String> available) {
-        return PaletteBuilder.blend(mix.getFirst(), Map.of(), available, creative, Pigments.CATALOG_FACES)
-                .roll(DEFAULT_MIX_SIZE, 0);
+        return withColors(PaletteBuilder.blend(mix.getFirst(), Map.of(), available, creative, faces)
+                .roll(DEFAULT_MIX_SIZE, 0));
     }
 
     public boolean samePalette(BrushSettings other) {
@@ -167,11 +163,9 @@ public record BrushSettings(String mode, String pattern, List<String> mix, boole
         // Generating a new palette opts into current weighting and gradient ordering.
         // Simply opening, applying or saving an older treatment still uses its original settings.
         var active = tuning.weight() >= 0 ? tuning.sampled()
-                : new Tuning(Tuning.DEFAULT.weight(),tuning.range(),tuning.variation(),tuning.reversed());
-        var colors = blend() && Pigments.paintable(mix.getFirst(), creative)
-                ? automaticBlend(creative, Set.of())
-                : Pigments.mix(mix.getFirst(),Set.of(),creative,active,gradient());
-        return new BrushSettings(mode,pattern,colors,false,intensity,size,reach,seed,active);
+                : new Tuning(Tuning.DEFAULT.weight(),tuning.range(),tuning.variation(),tuning.reversed(),false,tuning.smooth());
+        var sampled = new BrushSettings(mode, pattern, List.of(mix.getFirst()), false, intensity, size, reach, seed, active);
+        return Pigments.paintable(mix.getFirst(), creative) ? sampled.automaticPalette(creative) : sampled;
     }
 
     public static BrushSettings defaults(String mode, List<String> mix, long seed) {

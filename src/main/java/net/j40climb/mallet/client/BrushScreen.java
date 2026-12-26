@@ -16,7 +16,8 @@ import net.j40climb.mallet.brush.BrushPreset;
 import net.j40climb.mallet.brush.BrushSettings;
 import net.j40climb.mallet.WorkshopStates;
 import net.j40climb.mallet.brush.BrushPreview;
-import net.j40climb.mallet.brush.PaletteBuilder;
+import net.j40climb.mallet.client.BrushHistory.Section;
+import static net.j40climb.mallet.client.BrushLayout.command;
 import net.j40climb.mallet.brush.Pigments;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -104,11 +105,13 @@ final class BrushScreen extends Screen {
         if (awaiting > 0 && --awaiting > 0 && !next.open()) return;
         awaiting = 0;
         // Only the server can confirm a load. Identical treatments may have different pins.
-        if (next.loaded() != null && !newSession) history.remember(draft, palette);
+        var beforeLoad = next.loaded() != null && !newSession ? new BrushHistory.Snapshot(draft, palette) : null;
         draft = new BrushDraft(next.settings());
         if (next.loaded() != null) {
             palette = rows.load(next.loaded(), !next.creative());
             if (newSession) history.begin(draft, palette);
+            else history.rememberChanges(new BrushDraft(beforeLoad.settings()), beforeLoad.palette(),
+                    new BrushHistory.Snapshot(draft, palette));
             open("home");
         } else if (newSession) {
             String source = Pigments.sampleItem(preview.source(), preview.creative());
@@ -136,7 +139,11 @@ final class BrushScreen extends Screen {
     }
 
     private void change(Runnable edit) {
-        history.remember(draft, palette);
+        change(Section.PALETTE, edit);
+    }
+
+    private void change(Section section, Runnable edit) {
+        history.remember(section, draft, palette);
         edit.run();
         update();
     }
@@ -276,24 +283,45 @@ final class BrushScreen extends Screen {
     }
 
     private void patternStrip(GuiGraphicsExtractor g, BrushPattern current) {
-        String title = label("pattern");
-        text(g, title, EDGE, 28, TEXT);
-        int nameX = EDGE + font.width(title) + 8;
-        text(g, fit(label(current.labelKey()), RIGHT - nameX), nameX, 28, ACCENT);
+        int top = BrushLayout.PATTERN_HEADER;
+        text(g, label("pattern"), EDGE, top + 5, TEXT);
+        boolean toggle = current != BrushPattern.RANDOM && current != BrushPattern.SOLID;
+        if (toggle && icon(g, command(top, 2), draft.smooth ? BrushIcon.SMOOTH : BrushIcon.GRAIN,
+                awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.smooth = !draft.smooth) : null,
+                draft.smooth ? 0 : ACCENT))
+            tip = label(draft.smooth ? "noise_off" : "noise_on");
+        boolean shuffle = current == BrushPattern.RANDOM || current == BrushPattern.BLEND
+                || current == BrushPattern.PATCHES || toggle && !draft.smooth;
+        if (shuffle && icon(g, command(top, 1), BrushIcon.NOISE,
+                awaiting == 0 ? () -> change(Section.PATTERN, () -> draft.seed++) : null))
+            tip = label(draft.smooth && toggle ? "shuffle_layout" : "shuffle_noise");
+        undo(g, top, Section.PATTERN);
         for (BrushPattern goal : BrushPattern.STRIP) {
             var tile = cell(goal.ordinal(), BrushLayout.PATTERN_TOP);
             boolean active = current == goal;
             boolean hover = square(tile, active || awaiting > 0 ? null :
-                    () -> change(() -> palette.pattern(draft, goal)), null);
+                    () -> change(Section.PATTERN, () -> draft.pattern(goal)), null);
             if (active || hover) fillSquare(g, tile, active ? ACCENT : TEXT);
             goal.draw(g, tile.iconX(), tile.iconY());
             if (hover) tip = label(goal.labelKey());
         }
     }
 
+    private void undo(GuiGraphicsExtractor g, int top, Section section) {
+        boolean ready = awaiting == 0 && !rows.comparing() && history.hasPrevious(section);
+        if (icon(g, command(top, 0), BrushIcon.UNDO,
+                ready ? () -> restore(history.previous(section, draft, palette)) : null))
+            tip = label(section == Section.PATTERN ? "undo_pattern" : "undo_palette");
+    }
+
     private void paletteHeader(GuiGraphicsExtractor g) {
-        var filter = new Square(48, BrushLayout.PALETTE_TOP);
-        text(g, fit(label("palette"), filter.x() - EDGE - 3), EDGE, filter.centerY() - 4, TEXT);
+        int top = BrushLayout.PALETTE_HEADER;
+        text(g, label("palette"), EDGE, top + 5, TEXT);
+        boolean canRoll = !emptyInventory() && BrushLayout.canShuffleColors(palette);
+        if (icon(g, command(top, 2), BrushIcon.SHUFFLE, awaiting == 0 && canRoll ? this::shuffleColors : null))
+            tip = label(canRoll ? "shuffle_palette" : emptyInventory() ? "palette_empty" : "no_free_shades");
+        undo(g, top, Section.PALETTE);
+        var filter = command(top, 1);
         boolean enabled = transparentBlocks();
         if (icon(g, filter, BrushIcon.TRANSPARENT, awaiting == 0 ? this::toggleTransparent : null,
                 enabled ? ACCENT : 0))
@@ -342,35 +370,12 @@ final class BrushScreen extends Screen {
         var next = palette.copy();
         var treatment = new BrushDraft(draft.settings());
         var stock = available();
-        if (BrushPattern.of(draft) != BrushPattern.SOLID && !next.prepareMatches(stock, preview.creative(), swatches)) return;
+        if (!next.prepareMatches(stock, preview.creative(), swatches)) return;
         if (!next.shuffle(treatment, stock, preview.creative(), swatches)) return;
-        history.remember(draft, palette);
+        history.remember(Section.PALETTE, draft, palette);
         palette = next;
         draft = treatment;
         update();
-    }
-
-    private void paletteActions(GuiGraphicsExtractor g, BrushPattern pattern) {
-        int y = BrushLayout.ACTIONS_TOP;
-        int slot = 0;
-        boolean solid = pattern == BrushPattern.SOLID;
-        boolean canRoll = !emptyInventory() && (solid ? !palette.locked.containsKey(0) : BrushLayout.canShuffleColors(palette));
-        if (icon(g, cell(slot++, y), BrushIcon.SHUFFLE,
-                awaiting == 0 && canRoll ? this::shuffleColors : null))
-            tip = label(canRoll ? "shuffle_palette" : emptyInventory() ? "palette_empty" : "no_free_shades");
-        if (!solid && icon(g, cell(slot++, y), BrushIcon.NOISE,
-                awaiting == 0 ? () -> change(() -> draft.seed++) : null)) tip = label("shuffle_noise");
-        boolean locked = rows.contains(draft.settings(), palette);
-        if (icon(g, cell(slot++, y), locked ? BrushIcon.LOCKED : BrushIcon.UNLOCKED,
-                locked || awaiting > 0 ? null : () -> {
-                    rows.lock(draft, palette);
-                    lockOffset = Math.max(0, rows.size() - lockCapacity());
-                })) tip = label(locked ? "already_locked" : "lock_hint");
-        boolean canUndo = rows.comparing() || history.hasPrevious();
-        if (icon(g, cell(slot, y), BrushIcon.UNDO, awaiting == 0 && canUndo ? () -> {
-            if (rows.comparing()) showSnapshot(rows.compare(rows.selected()));
-            else restore(history.previous());
-        } : null)) tip = label(rows.comparing() ? "return_draft" : "previous_hint");
     }
 
     private int lockCapacity() {
@@ -379,14 +384,22 @@ final class BrushScreen extends Screen {
 
     private int lockedRows(GuiGraphicsExtractor g) {
         int top = BrushLayout.LOCKS_TOP - 24;
-        if (rows.size() == 0) return top;
         int capacity = lockCapacity();
         lockOffset = Math.clamp(lockOffset, 0, Math.max(0, rows.size() - capacity));
         g.fill(EDGE, top, RIGHT, top + 1, LINE);
-        text(g, label("locked_looks", rows.size()), EDGE, top + 8, TEXT);
+        int header = BrushLayout.LOCKS_HEADER;
+        text(g, label("locked_looks", rows.size()), EDGE, header + 5, TEXT);
+        boolean locked = rows.contains(draft.settings(), palette);
+        if (icon(g, command(header, 0), locked ? BrushIcon.LOCKED : BrushIcon.UNLOCKED,
+                locked || awaiting > 0 ? null : () -> {
+                    rows.lock(draft, palette);
+                    lockOffset = Math.max(0, rows.size() - lockCapacity());
+                })) tip = label(locked ? "already_locked" : "lock_hint");
+        if (rows.comparing() && icon(g, command(header, 1), BrushIcon.BACK,
+                awaiting == 0 ? () -> showSnapshot(rows.compare(rows.selected())) : null)) tip = label("return_draft");
         if (rows.size() > capacity) {
-            icon(g, cell(5, top + 3), BrushIcon.LEFT, lockOffset == 0 ? null : () -> lockOffset--);
-            icon(g, cell(6, top + 3), BrushIcon.RIGHT, lockOffset + capacity >= rows.size() ? null : () -> lockOffset++);
+            icon(g, command(header, 3), BrushIcon.LEFT, lockOffset == 0 ? null : () -> lockOffset--);
+            icon(g, command(header, 2), BrushIcon.RIGHT, lockOffset + capacity >= rows.size() ? null : () -> lockOffset++);
         }
         int visible = Math.min(capacity, rows.size() - lockOffset);
         for (int i = 0; i < visible; i++) lockedRow(g, lockOffset + i, BrushLayout.LOCKS_TOP + i * BrushLayout.ROW_STEP);
@@ -515,14 +528,12 @@ final class BrushScreen extends Screen {
     int selectedLock() { return rows.selected(); }
     boolean pinned(int index) { return palette.locked.containsKey(index); }
     int paletteSize() { return palette.steps; }
-    PaletteBuilder.Scheme scheme() { return palette.scheme; }
 
     private void home(GuiGraphicsExtractor g) {
         BrushPattern current = BrushPattern.of(draft);
         patternStrip(g, current);
         paletteHeader(g);
         workingRow(g);
-        paletteActions(g, current);
         costs(g, lockedRows(g));
     }
 
@@ -534,16 +545,14 @@ final class BrushScreen extends Screen {
         browser = null;
         if (rows.comparing() || rows.contains(draft.settings(), palette) || emptyInventory()) return;
         var next = palette.copy();
-        if (!next.prepareFilter(draft, available(), preview.creative(), swatches)) return;
-        history.remember(draft, palette);
+        if (!next.prepareMatches(available(), preview.creative(), swatches)) return;
+        history.remember(Section.PALETTE, draft, palette);
         palette = next;
-        if (BrushPattern.of(draft) == BrushPattern.SOLID)
-            palette.solid(draft, palette.anchor(true), palette.seed);
-        else palette.generate(draft, available(), preview.creative(), swatches);
+        palette.generate(draft, available(), preview.creative(), swatches);
         update();
     }
 
-    String colorBase() { return palette.base(draft); }
+    String colorBase() { return palette.anchor(true); }
     int editingSwatch() { return targetSlot; }
     boolean editingAutomatic() { return editingStops; }
 
@@ -774,7 +783,7 @@ final class BrushScreen extends Screen {
     }
 
     private void togglePin() {
-        history.remember(draft, palette);
+        history.remember(Section.PALETTE, draft, palette);
         palette.toggle(targetSlot);
         rows.remember(draft, palette);
     }

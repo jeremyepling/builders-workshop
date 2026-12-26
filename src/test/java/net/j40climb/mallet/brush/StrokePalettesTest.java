@@ -28,8 +28,8 @@ class StrokePalettesTest {
         assertEquals(gradient,automatic.edit(gradient,false,false).settings());
         var remixed = built.edit(gradient,true,true);
         assertTrue(remixed.automatic());
-        assertFalse(remixed.settings().tuning().ordered());
-        assertEquals(5,remixed.settings().mix().size());
+        assertTrue(remixed.settings().tuning().ordered());
+        assertEquals(BrushSettings.defaults("texture", List.of(RED), 8).resample(true).mix(), remixed.settings().mix());
         var sample = new StrokePalettes().resolve(built,WHITE,wall(20),true);
         assertEquals(PaletteBuilder.automatic(WHITE,5,true),sample.settings().mix());
         assertTrue(sample.settings().tuning().ordered());

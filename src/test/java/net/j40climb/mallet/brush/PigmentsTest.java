@@ -167,7 +167,7 @@ class PigmentsTest {
         var remixed = treatment.resample(true);
         assertEquals(sample.getFirst(), remixed.mix().getFirst());
         assertEquals(5, remixed.mix().size());
-        assertEquals(treatment.withMix(remixed.mix()), remixed);
+        assertEquals(treatment.withColors(remixed.mix()), remixed);
         assertEquals(remixed, remixed.resample(true));
     }
 

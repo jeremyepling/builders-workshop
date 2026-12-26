@@ -15,7 +15,7 @@ public final class PaletteBuilder {
 
     /** Start the server preview without requiring access to client textures. */
     public static List<String> automatic(String start, int steps, boolean creative) {
-        return generate(start, null, steps, 0, Map.of(), Set.of(), creative);
+        return blend(start, Map.of(), Set.of(), creative, Pigments.CATALOG_FACES).roll(steps, 0);
     }
 
     public static List<String> generate(String start, String end, int steps, int seed,
@@ -241,26 +241,6 @@ public final class PaletteBuilder {
 
     public static List<String> neighborhood(String anchor, List<String> sorted, Pigments.Faces faces, int needed) {
         return ColorMatch.neighborhood(sorted, tone(anchor, faces), id -> tone(id, faces), needed);
-    }
-
-    /** Weathering fades from a darker end back into the wall. Keep the original hue when possible. */
-    public static String weatherEnd(String anchor, Set<String> available, boolean creative,
-                                    Pigments.Faces faces, boolean moss, int seed) {
-        Tone base = tone(anchor, faces);
-        double target = Math.max(.16, base.l() - .15 - .055 * Math.floorMod(seed, 5));
-        var best = new ColorMatch.Best(seed, .105);
-        var aim = new Tone(0, target, moss ? -.055 : base.a(), moss ? .065 : base.b());
-        for (String id : candidates(anchor, available, creative, faces)) {
-            if (anchor.equals(id)) continue;
-            Tone c = tone(id, faces);
-            // Ground alternates green and dark endpoints by visible hue, including
-            // resource packs and modded blocks with no familiar material name.
-            double hue = Math.toDegrees(Math.atan2(c.b(), c.a()));
-            boolean green = hue >= 105 && hue <= 165 && Math.hypot(c.a(), c.b()) >= .035;
-            if (green != moss || !moss && c.l() >= base.l() - .06) continue;
-            best.consider(id, c, ColorMatch.distance(aim, c));
-        }
-        return best.orElse(null);
     }
 
     private record Controls(int colorShift, int seed, Pigments.Faces faces, Style style) {

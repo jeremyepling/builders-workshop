@@ -31,6 +31,47 @@ class PatternsTest {
         return Patterns.paint(cells, Map.of(), s, p -> false);
     }
 
+    private static BrushSettings smooth(String pattern, long seed) {
+        return new BrushSettings("texture", pattern, MIX, false, 100, 3, 4, seed,
+                new Tuning(70, 1, 1, true, true, true));
+    }
+
+    @Test void smoothPatchesVaryCountAndPositionWithoutChangingOnRepaintOrReordering() {
+        var cells = wall(31, 17);
+        var counts = new HashSet<Long>();
+        var layouts = new HashSet<Map<Point, String>>();
+        for (long seed = 0; seed < 32; seed++) {
+            var shape = new SmoothLayout(cells.keySet(), seed, true, 70);
+            long count = cells.keySet().stream().filter(p -> shape.position(p) == 0).count();
+            assertTrue(count >= 1 && count <= 4);
+            counts.add(count);
+            var style = smooth("patches", seed);
+            var painted = paint(cells, style);
+            assertEquals(painted, paint(cells.reversed(), style));
+            var replaced = paint(cells, style.withColors(List.of("minecraft:brick_block", DARK, LIGHT)));
+            painted.forEach((p, id) -> assertEquals(style.mix().indexOf(id),
+                    List.of("minecraft:brick_block", DARK, LIGHT).indexOf(replaced.get(p))));
+            layouts.add(painted);
+        }
+        assertEquals(Set.of(1L, 2L, 3L, 4L), counts);
+        assertTrue(layouts.size() > 28);
+    }
+
+    @Test void smoothGradientAndWeatherUseTheChosenOrderAndHaveNoDither() {
+        var cells = wall(25, 13);
+        var colors = List.of(DARK, BASE, LIGHT);
+        for (String pattern : List.of("vertical", "ground", "shadow", "runoff")) {
+            var style = smooth(pattern, 4).withColors(colors);
+            var next = smooth(pattern, 33).withColors(colors);
+            Predicate<Point> overhang = p -> p.y() == 13 && p.z() == -1;
+            var painted = Patterns.paint(cells, Map.of(), style, overhang);
+            assertEquals(painted, Patterns.paint(cells, Map.of(), next, overhang));
+            for (var p : cells.keySet()) assertEquals(painted.get(new Point(0, p.y(), 0)), painted.get(p));
+            int y = pattern.equals("ground") ? 0 : pattern.equals("vertical") ? 0 : 12;
+            assertEquals(LIGHT, painted.get(new Point(0, y, 0)), pattern);
+        }
+    }
+
     @Test void legacyPatchesIgnoreRetiredIntensityAndDarkerFlags() {
         var cells = wall(24, 24);
         var low = paint(cells, settings("patches", MIX, 35, false, 17));

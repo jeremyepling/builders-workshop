@@ -264,7 +264,7 @@ class BrushUpgradeTest {
         legacy.remove("tuning");
         var loaded = BrushMemory.decode(legacy.toString());
         assertEquals(BrushSettings.Tuning.LEGACY,loaded.tuning());
-        assertEquals(BrushSettings.Tuning.DEFAULT,loaded.resample(true).tuning());
+        assertEquals(new BrushSettings.Tuning(70,1,1,true,true,false),loaded.resample(true).tuning());
         assertEquals(saved.intensity(),loaded.intensity());
         assertEquals(saved.mix(),loaded.mix());
         legacy.add("tuning",JsonParser.parseString("{\"weight\":110}"));

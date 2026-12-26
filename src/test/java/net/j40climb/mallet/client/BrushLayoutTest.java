@@ -31,7 +31,7 @@ class BrushLayoutTest {
     void allSidebarRowsUseTheSameSquareIncludingHoverActions() {
         assertEquals(18, BrushLayout.TILE);
         assertEquals(16, BrushLayout.SPRITE);
-        for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.STOPS_TOP, BrushLayout.WORKING_TOP, BrushLayout.ACTIONS_TOP,
+        for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.STOPS_TOP, BrushLayout.WORKING_TOP, BrushLayout.PALETTE_HEADER,
                 BrushLayout.LOCKS_TOP + 1, 47)) {
             var tile = BrushLayout.cell(0, top);
             assertEquals(BrushLayout.EDGE, tile.x());

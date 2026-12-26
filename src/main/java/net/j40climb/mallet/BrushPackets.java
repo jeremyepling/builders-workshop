@@ -446,6 +446,7 @@ public final class BrushPackets {
         b.writeByte(s.tuning().variation());
         b.writeBoolean(s.tuning().reversed());
         b.writeBoolean(s.tuning().ordered());
+        b.writeBoolean(s.tuning().smooth());
         b.writeVarInt(s.intensity());
         b.writeVarInt(s.size());
         b.writeVarInt(s.reach());
@@ -457,7 +458,7 @@ public final class BrushPackets {
         if (!BrushSettings.MODES.contains(mode)) throw new IllegalArgumentException("Invalid brush mode");
         List<String> mix = new ArrayList<>();
         for (int i=count(b,BrushSettings.MAX_MIX); i>0; i--) mix.add(b.readUtf(256));
-        var tuning = new BrushSettings.Tuning(b.readByte(),b.readByte(),b.readByte(),b.readBoolean(),b.readBoolean());
+        var tuning = new BrushSettings.Tuning(b.readByte(),b.readByte(),b.readByte(),b.readBoolean(),b.readBoolean(),b.readBoolean());
         int intensity = b.readVarInt(), size = b.readVarInt(), reach = b.readVarInt();
         long seed = b.readLong();
         return new BrushSettings(mode,pattern,mix,false,intensity,size,reach,seed,tuning);

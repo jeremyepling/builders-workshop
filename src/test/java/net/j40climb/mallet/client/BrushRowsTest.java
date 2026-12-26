@@ -16,7 +16,7 @@ class BrushRowsTest {
 
     @Test void temporarilyPinnedFirstSlotPreservesAnAccentOnTheUnderlyingBase() {
         String ore = "minecraft:nether_gold_ore";
-        palette.pattern(draft, BrushPattern.GRADIENT);
+        draft.pattern(BrushPattern.GRADIENT);
         palette.startWith(ore, BrushColor.ACCENT);
         palette.choose(draft, 34, List.of(BASE, ore));
         palette.toggle(0);
@@ -43,7 +43,7 @@ class BrushRowsTest {
         draft.seed++;
         var noise = draft.settings();
         rows.lock(draft, palette);
-        palette.pattern(draft, BrushPattern.GRADIENT);
+        draft.pattern(BrushPattern.GRADIENT);
         rows.lock(draft, palette);
         assertEquals(3, rows.size());
         assertEquals(opening, rows.compare(0).settings());

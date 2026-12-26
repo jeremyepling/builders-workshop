@@ -13,7 +13,7 @@ final class BrushDraft {
     int size, reach;
     long seed;
     int weight, range, variation;
-    boolean reversed, ordered;
+    boolean reversed, ordered, smooth;
 
     BrushDraft(BrushSettings value) {
         mode = value.mode();
@@ -29,11 +29,19 @@ final class BrushDraft {
         variation = tuning.variation();
         reversed = tuning.reversed();
         ordered = tuning.ordered();
+        smooth = tuning.smooth();
     }
 
     BrushSettings settings() {
         return new BrushSettings(mode, pattern, mix, false, intensity, size, reach, seed,
-                new BrushSettings.Tuning(weight, range, variation, reversed, ordered));
+                new BrushSettings.Tuning(weight, range, variation, reversed, ordered, smooth));
+    }
+
+    void pattern(BrushPattern goal) {
+        // Freeze legacy display order before changing the placement algorithm.
+        if (!ordered) colors(settings().paletteStrip());
+        mode = goal.mode;
+        pattern = goal == BrushPattern.SOLID ? "patches" : goal.pattern;
     }
 
     void colors(List<String> colors) {

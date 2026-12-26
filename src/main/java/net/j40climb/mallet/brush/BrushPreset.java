@@ -15,6 +15,13 @@ public record BrushPreset(BrushSettings settings, Controls controls) {
         this(settings, null);
     }
 
+    /** Only initial sampling supplies this pin. Later previews keep the player's actual choices. */
+    public static BrushPreset sampled(BrushSettings settings) {
+        var strip = settings.paletteStrip();
+        return new BrushPreset(settings, new Controls(strip.getFirst(), BrushColor.Pick.AUTO,
+                Math.max(BrushSettings.DEFAULT_MIX_SIZE, strip.size()), 0, PaletteBuilder.Scheme.BLEND, 1));
+    }
+
     // Pin bits refer to the displayed strip, including repeated blocks. Inventory and
     // availability are live properties of the player and surface, never of a preset.
     public record Controls(String start, BrushColor.Pick pick, int steps, int seed,

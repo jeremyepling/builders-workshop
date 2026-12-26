@@ -154,10 +154,9 @@ public final class BrushClient {
         BrushTerrain.show(level, locked);
         // The sidebar may close between Load and the server acknowledgement.
         if (screen instanceof BrushScreen editor) editor.refresh(preview);
-        else if (preview.loaded() != null) paletteRows.load(preview.loaded(), !preview.creative());
         else if (preview.open() && (screen == null || screen instanceof MalletWheelScreen)) {
             MalletWheelInput.setScreen(client, new BrushScreen(preview, paletteRows));
-        }
+        } else if (preview.loaded() != null) paletteRows.load(preview.loaded(), !preview.creative());
         return true;
     }
 

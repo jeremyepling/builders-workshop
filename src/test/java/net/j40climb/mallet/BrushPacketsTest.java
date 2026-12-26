@@ -125,7 +125,7 @@ class BrushPacketsTest {
     @Test void gradientBrushAndTaperedBranchKeepTheirSettingsOnTheWire() {
         var dimension = Identifier.fromNamespaceAndPath("minecraft","overworld");
         var brush = new BrushSettings("gradient","vertical",List.of("minecraft:spruce_fence"),false,
-                100,3,4,9,new BrushSettings.Tuning(55,2,0,true));
+                100,3,4,9,new BrushSettings.Tuning(55,2,0,true,true,true));
         var request = new BrushPackets.Scoped<>(BrushPackets.Request.TYPE,dimension,
                 new BrushPackets.Request("preview",2,brush,BlockPos.ZERO,Direction.WEST,19));
         var sculpt = new BrushPackets.Scoped<>(BrushPackets.Sculpt.TYPE,dimension,

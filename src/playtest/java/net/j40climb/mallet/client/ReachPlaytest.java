@@ -261,11 +261,11 @@ final class ReachPlaytest {
         test.client("read the sampled and replacement textures", mc -> {
             readFace(mc, "red_wool", wool);
             readFace(mc, "red_concrete", concrete);
-            require(!((BrushScreen) screen(mc)).pinned(0), "Opening the sampled swatch pinned it");
+            require(((BrushScreen) screen(mc)).pinned(0), "Opening the sampled swatch lost its pin");
             PlaytestInput.move(mc, 300, 150);
             return true;
         });
-        test.frame("16-creative-red-wool", image -> matchesEditedFace(image, wool));
+        test.frame("16-creative-red-wool", image -> matchesEditedFace(image, wool, true));
         test.chooseSwatch("minecraft:red_concrete");
         test.swatch("reopen the replaced Creative swatch", 0);
         test.client("keep the pin after returning home", mc -> {
@@ -281,7 +281,7 @@ final class ReachPlaytest {
             PlaytestInput.move(mc, 300, 150);
             return true;
         });
-        test.frame("16-creative-red-concrete", image -> matchesEditedFace(image, concrete));
+        test.frame("16-creative-red-concrete", image -> matchesEditedFace(image, concrete, false));
         test.back("return from the color map");
         test.cancelPreview("cancel the Creative sample");
         test.client("release the Creative sample", mc -> screen(mc) == null && BrushTerrain.current() == null);
@@ -1014,11 +1014,12 @@ final class ReachPlaytest {
         }
     }
 
-    private static boolean matchesEditedFace(NativeImage image, int[] face) {
+    private static boolean matchesEditedFace(NativeImage image, int[] face, boolean pinned) {
         if (!BrushPlaytest.subpage(image) || !BrushPlaytest.mint(image, 6, 56)) return false;
         // The first unpinned editor swatch displays all 16×16 texels at GUI scale two.
         for (int i = 0; i < face.length; i++) {
             int x = 2 * (7 + i % 16) + 1, y = 2 * (48 + i / 16) + 1;
+            if (pinned && i % 16 >= 9 && i / 16 < 7) continue; // The sampled pin badge covers these texels.
             if ((PlaytestFrame.pixel(image, x, y) & 0xffffff) != (face[i] & 0xffffff)) return false;
         }
         return true;

@@ -30,6 +30,10 @@ public final class Patterns {
         boolean tuned = settings.tuning().weight() >= 0;
         var mix = gradient ? Pigments.orderedGradient(settings) : settings.mix();
         boolean ordered = settings.tuning().ordered();
+        boolean smooth = settings.tuning().smooth();
+        var contours = smooth && (pattern.equals("patches") || pattern.equals("blend"))
+                ? new SmoothLayout(cells.keySet(), settings.seed(), pattern.equals("patches"), settings.tuning().weight())
+                : null;
         double[] weights = gradient && ordered ? gradientWeights(mix.size()) : null;
         // Explicit swatches retain their slots. Legacy treatments infer dark-to-light order.
         var shades = ordered ? mix.reversed() : mix.stream().distinct().sorted(Comparator.comparingDouble(Pigments::lightness)).toList();
@@ -57,9 +61,9 @@ public final class Patterns {
         var drips = new HashMap<Point, Integer>();
         if (settings.runoff()) {
             for (Point sill : Runoff.sills(cells.keySet(), normals, opaque))
-                drips.put(sill, Runoff.length(sill, settings.seed(), settings.reach()));
+                drips.put(sill, smooth ? settings.reach() : Runoff.length(sill, settings.seed(), settings.reach()));
         }
-        var exposure = new Exposure(cells, solid, bases, eaves, drips, settings.reach(), settings.seed());
+        var exposure = new Exposure(cells, solid, bases, eaves, drips, settings.reach(), settings.seed(), smooth);
         var result = new LinkedHashMap<Point,String>();
         for (var entry : cells.entrySet()) {
             Point p = entry.getKey();
@@ -78,7 +82,9 @@ public final class Patterns {
                 double width = span.getMax() - (double) span.getMin();
                 double t = width == 0 ? .5 : (coordinate(p, axis) - span.getMin()) / width;
                 // Dither only the adjacent stops and keep the endpoint rows exact.
-                if (weights != null) {
+                if (smooth) {
+                    color = tone(mix, t);
+                } else if (weights != null) {
                     color = mix.get(gradientStop(weights, t, p, seed, settings.size()));
                 } else if (tuned) {
                     double jitter = .65 * (field(p, seed + 1, settings.size()) - .5)
@@ -89,12 +95,17 @@ public final class Patterns {
                     t += t * (1 - t) * (field(p, seed + 1, settings.size()) - .5);
                     color = tone(mix, t);
                 }
+            } else if (contours != null) {
+                double t = contours.position(p);
+                if (pattern.equals("blend")) color = tone(shades, t);
+                else if (t >= 1 || mix.size() == 1 || settings.tuning().weight() == 100) color = mix.getFirst();
+                else color = mix.get(mix.size() - 1 - (int) (t * (mix.size() - 1)));
             } else if (tuned && pattern.equals("patches")) {
                 color = patch(mix, settings.tuning().weight(), p, seed, settings.size());
             } else if (pattern.equals("flat") || pattern.equals("random")) {
                 color = pattern.equals("flat") ? mix.getFirst() : tone(mix, random(p, seed + 1));
             } else {
-                double value = field(p, seed + 1, settings.size());
+                double value = smooth ? 0 : field(p, seed + 1, settings.size());
                 if (pattern.equals("blend")) {
                     // Dither only near neighboring shade boundaries.
                     value += (random(p, seed + 2) - .5) * .42 / shades.size();
@@ -107,7 +118,7 @@ public final class Patterns {
                         if (influence <= 0) continue;
                         requireChange = drips.containsKey(p) || ground && influence == 1
                                 && (cell.piece() == null || cell.piece().role() != Role.ROOF);
-                        value = .55 * value + .45 * (1 - influence);
+                        value = smooth ? 1 - influence : .55 * value + .45 * (1 - influence);
                     }
                     color = tone(alternatives, value);
                 }
@@ -199,7 +210,7 @@ public final class Patterns {
     }
 
     private record Exposure(Map<Point,Cell> cells, Predicate<Point> solid, Map<Point,Integer> bases,
-                            Map<Piece,Integer> eaves, Map<Point,Integer> drips, int reach, long seed) {
+                            Map<Piece,Integer> eaves, Map<Point,Integer> drips, int reach, long seed, boolean smooth) {
         double influence(Point p, Point face, Piece piece, String pattern) {
             if (piece != null && piece.role() == Role.ROOF && pattern.equals("ground")) {
                 return 1 - (p.y() - eaves.get(piece)) / (double) reach;
@@ -216,7 +227,7 @@ public final class Patterns {
                 Point lip = outside.offset(0, d, 0);
                 if (solid.test(lip)) {
                     double influence = 1 - (d - 1.0) / reach;
-                    if (pattern.equals("shadow")) return influence;
+                    if (smooth || pattern.equals("shadow")) return influence;
                     boolean edge = !solid.test(lip.offset(face.z(), 0, -face.x()))
                             || !solid.test(lip.offset(-face.z(), 0, face.x()));
                     // Long unbroken projections occasionally drip between their edges.
