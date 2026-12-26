@@ -2106,23 +2106,39 @@ final class PalettePlaytest {
         test.client("aim at the untouched stone surface", mc -> aimedAtSampleWall(mc, wallA));
         test.openEditor();
         test.client("read the live stone preview before choosing a different color", mc -> {
-            preview = ((BrushScreen) screen(mc)).preview();
-            require(preview.source().equals("minecraft:stone"), "Wrong first surface " + preview.source());
+            var editor = (BrushScreen) screen(mc);
+            preview = editor.preview();
+            require(preview.source().equals("minecraft:stone") && preview.settings().pattern().equals("blend")
+                    && editor.workingColors().size() == 5 && WorkshopTarget.selectedCount() == 35,
+                    "Expected a fresh five-swatch Blend on the 35-cell stone wall: " + preview);
             return true;
         });
+        // A small selection can miss any one stop in a noisy Blend. Make Calcite its sole choice.
+        for (int slot = 4; slot > 0; slot--) {
+            int removed = slot;
+            test.removeSwatch("remove Wall A's swatch at slot " + removed, removed);
+            revision("shorten the Wall A strip without changing its pattern or noise", next -> {
+                var remaining = preview.settings().paletteStrip().subList(0, removed);
+                require(next.settings().equals(preview.settings().withColors(remaining)),
+                        "Removing Wall A's final swatch changed another color or placement setting");
+            });
+        }
         pinMaterial(0, calcite);
         test.client("record the explicitly edited Blend on wall A", mc -> {
-            require(preview.settings().paletteStrip().getFirst().equals(calcite) && preview.blocks().containsValue(calcite),
-                    "Wall A preview did not use its chosen Calcite");
+            var editor = (BrushScreen) screen(mc);
+            require(preview.settings().pattern().equals("blend") && editor.workingColors().equals(List.of(calcite))
+                    && WorkshopTarget.selectedCount() == 35 && preview.blocks().size() == 35,
+                    "Expected the single chosen Calcite swatch to cover Wall A with Blend");
+            checkAutomaticPins(editor, 1, 1);
+            for (var pos : sampleWall(wallA))
+                require(calcite.equals(preview.blocks().get(point(pos))), "Wall A preview did not use Calcite at " + pos);
             return true;
         });
         test.apply("apply the explicitly edited Blend to the first wall");
         test.server("verify the first wall was painted and move the same brush to the mixed surface", p -> {
             require(p.getMainHandItem() == brush[0], "Wall A Apply switched brushes");
-            for (var pos : sampleWall(wallA)) {
-                String id = preview.blocks().getOrDefault(point(pos), "minecraft:stone");
-                require(p.level().getBlockState(pos) == WorkshopStates.decode(id), "Wall A was not painted as previewed at " + pos);
-            }
+            for (var pos : sampleWall(wallA))
+                require(p.level().getBlockState(pos) == Blocks.CALCITE.defaultBlockState(), "Apply did not paint Calcite at " + pos);
             return aimAtSampleWall(p, wallB);
         });
         test.client("verify Apply cleared the selection and aim at the mixed wall's minority color", mc ->
