@@ -241,7 +241,7 @@ final class PalettePlaytest {
             test.frame("palette-opening-blend", image -> BrushPlaytest.home(image) && distinctIcons(image)
                     && BrushPlaytest.gray(image, 42, 70, 0x20) && blankSizeControls(image) && idleEmptySwatches(image)
                     && sameShuffleIcons(image)
-                    && BrushPlaytest.gray(image, 161, 146, 0xf5) && BrushPlaytest.gray(image, 165, 149, 0x20)
+                    && savedStar(image, 0xf5f5f5)
                     && undoButton(image, false));
             previewSlotHover();
             test.client("the opening Blend shows one editable palette and no locks", mc -> {
@@ -339,6 +339,11 @@ final class PalettePlaytest {
             if (palette == 0xf5f5f5) ink++;
         }
         return ink > 5;
+    }
+
+    private static boolean savedStar(NativeImage image, int ink) {
+        return sidebarPixel(image, 161, 146) == 0x202020 && sidebarPixel(image, 165, 149) == ink
+                && sidebarPixel(image, 163, 146) == ink && sidebarPixel(image, 159, 149) == ink;
     }
 
     private void previewSlotHover() {
@@ -978,7 +983,7 @@ final class PalettePlaytest {
         });
         test.waitForActionBar();
         test.frame("palette-home", image -> BrushPlaytest.home(image)
-                && BrushPlaytest.buttonFace(image, 88, 6)
+                && BrushPlaytest.gray(image, 88, 6, 0x20)
                 && blankSizeControls(image) && undoButton(image, true) && transparentToggle(image, false)
                 && BrushPlaytest.idleApply(image) && painted(image, true) && readHomeStoneStrip(image));
         test.client("scrolling over the home palette leaves all seven colors intact", mc -> {
@@ -2404,7 +2409,7 @@ final class PalettePlaytest {
         saveCurrent(locks);
         shuffleSavedNoise();
         saveCurrent(locks);
-        test.frame("palette-saved-four-and-all", image -> savedRowsFrame(image, -1, -1));
+        test.frame("palette-saved-four-and-all", image -> savedRowsFrame(image, -1, -1) && savedStar(image, 0xffd36a));
         openPalettes();
         test.frame("palette-saved-all-five", image -> selectedRow(image, 0)
                 && !BrushPlaytest.gray(image, 105, 201, 0x20));
