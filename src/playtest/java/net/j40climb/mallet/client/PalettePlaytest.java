@@ -261,7 +261,7 @@ final class PalettePlaytest {
         if (first) {
             test.emptySwatch("click an empty slot beyond the end of the working strip", 8);
             test.frame("palette-empty-swatch-editor", image -> BrushPlaytest.subpage(image)
-                    && BrushPlaytest.mint(image, 96, 56) && BrushPlaytest.gray(image, 105, 56, 0x39));
+                    && BrushPlaytest.mint(image, 95, 56) && BrushPlaytest.gray(image, 104, 56, 0x39));
             test.back("cancel the empty swatch without adding a color");
             unchangedPreview();
         }
@@ -323,7 +323,7 @@ final class PalettePlaytest {
 
     private static boolean idleEmptySwatches(NativeImage image) {
         for (int slot = 5; slot < 9; slot++) {
-            if (!BrushPlaytest.gray(image, 15 + slot * 18, 119, 0x39)) return false;
+            if (!BrushPlaytest.gray(image, 14 + slot * 18, 119, 0x39)) return false;
         }
         return true;
     }
@@ -350,10 +350,10 @@ final class PalettePlaytest {
                 && tooltip(image, SHUFFLE_Y));
         hoverPalettePoint("hover an occupied swatch that can be removed", BrushPlaytest.cellCenter(2), BrushPlaytest.WORKING_Y);
         test.frame("palette-working-swatch-remove-hover", image -> BrushPlaytest.home(image)
-                && BrushPlaytest.gray(image, 42, 119, 0xf5) && tooltip(image, 141));
+                && BrushPlaytest.gray(image, 41, 119, 0xf5) && tooltip(image, 141));
         hoverPalettePoint("hover the ninth empty swatch", BrushPlaytest.cellCenter(8), BrushPlaytest.WORKING_Y);
         test.frame("palette-empty-swatch-hover", image -> BrushPlaytest.home(image)
-                && BrushPlaytest.gray(image, 159, 119, 0x52) && tooltip(image, 119));
+                && BrushPlaytest.gray(image, 158, 119, 0x52) && tooltip(image, 119));
         hoverPalettePoint("move away from the palette controls", 300, 150);
     }
 
@@ -372,7 +372,7 @@ final class PalettePlaytest {
         for (int i = 0; i < 8; i++) {
             var pixels = new ArrayList<Integer>(256);
             int darkest = 255, lightest = 0;
-            for (int y = 43; y <= 58; y++) for (int x = 7; x <= 22; x++) {
+            for (int y = 43; y <= 58; y++) for (int x = 6; x <= 21; x++) {
                 int rgb = PlaytestFrame.pixel(image, 2 * (x + 18 * i), 2 * y);
                 int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
                 if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) > 4) return false;
@@ -730,7 +730,7 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-search-" + name + "-selected", image -> BrushPlaytest.subpage(image)
-                && grid.highlight(image) && (slot < 0 || BrushPlaytest.mint(image, 55, 50)));
+                && grid.highlight(image) && (slot < 0 || BrushPlaytest.mint(image, 54, 50)));
         leaveColor("return home after searching the " + name);
         test.previous("undo the searched " + name);
         revision("restore the initial magenta preview after search", next -> samePreview(opening, next));
@@ -783,8 +783,8 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-edit-swatch", image -> BrushPlaytest.subpage(image) && grid.highlight(image)
-                && BrushPlaytest.gray(image, 6, 56, 0x20) && BrushPlaytest.mint(image, 42, 56)
-                && BrushPlaytest.mint(image, 55, 50));
+                && BrushPlaytest.gray(image, 5, 56, 0x20) && BrushPlaytest.mint(image, 41, 56)
+                && BrushPlaytest.mint(image, 54, 50));
         replaceFromMap(2, true);
         leaveColor("keep the second replacement and return home");
         test.editPalette();
@@ -831,7 +831,7 @@ final class PalettePlaytest {
             if (name.equals("ground")) {
                 clearFeedback();
                 test.frame("palette-ground-home", image -> BrushPlaytest.home(image)
-                        && BrushPlaytest.mint(image, 6 + 18 * index, 51));
+                        && BrushPlaytest.mint(image, 5 + 18 * index, 51));
             }
         }
         for (int i = 0; i < BrushPlaytest.PATTERNS.size(); i++) {
@@ -958,7 +958,7 @@ final class PalettePlaytest {
     private boolean stoneStrip(NativeImage image, int centerY) {
         double scale = 2 * BrushLayout.scale(image.getWidth() / 2, image.getHeight() / 2);
         for (int slot = 0; slot < stoneFaces.length; slot++) {
-            int left = 7 + 18 * slot;
+            int left = 6 + 18 * slot;
             for (int i = 0; i < 256; i++) {
                 // The pin badges can cover the upper-right corner of either endpoint.
                 if ((slot == 0 || slot == 6) && i % 16 >= 9 && i / 16 < 7) continue;
@@ -989,7 +989,7 @@ final class PalettePlaytest {
         });
         hoverShuffle();
         test.swatch("inspect the stone strip in Edit block", 3);
-        test.frame("palette-edit-stone", image -> BrushPlaytest.subpage(image) && BrushPlaytest.mint(image, 60, 56)
+        test.frame("palette-edit-stone", image -> BrushPlaytest.subpage(image) && BrushPlaytest.mint(image, 59, 56)
                 && stoneStrip(image, 56) && painted(image, true));
         test.back("return home from the inline color editor");
         test.client("the last Gradient swatch is still pinned", mc -> {
@@ -1001,7 +1001,7 @@ final class PalettePlaytest {
         test.frame("palette-resize-restored", image -> BrushPlaytest.home(image) && painted(image, true));
         test.swatch("inspect the first pinned swatch", 0);
         test.frame("palette-picker", image -> BrushPlaytest.subpage(image)
-                && BrushPlaytest.mint(image, 6, 56) && BrushPlaytest.mint(image, 19, 50) && painted(image, true));
+                && BrushPlaytest.mint(image, 5, 56) && BrushPlaytest.mint(image, 18, 50) && painted(image, true));
         test.back("return without replacing the swatch");
     }
 
@@ -1010,7 +1010,7 @@ final class PalettePlaytest {
         // Intermediate materials can expose different textures on the selected face.
         // Read those texels from Home and require the same strip on both other pages.
         for (int slot = 1; slot < stoneFaces.length - 1; slot++) {
-            int left = 7 + 18 * slot;
+            int left = 6 + 18 * slot;
             for (int i = 0; i < stoneFaces[slot].length; i++)
                 stoneFaces[slot][i] = PlaytestFrame.pixel(image, 2 * (left + i % 16) + 1, 2 * (111 + i / 16) + 1);
         }
@@ -1071,7 +1071,7 @@ final class PalettePlaytest {
         });
         openPalettes();
         test.frame("palette-duplicate-strip", image -> BrushPlaytest.subpage(image) && stoneStrip(image, allSavedRowY(0))
-                && !BrushPlaytest.mint(image, 6, allSavedRowY(0)));
+                && !BrushPlaytest.mint(image, 5, allSavedRowY(0)));
         clickAllSaved("restore Patches with the same seven colors", 0);
         revision("identical colors still restore the saved Patches layout", next -> samePreview(patches, next));
         test.undoPattern("undo the same-strip Patches load");
@@ -1126,19 +1126,30 @@ final class PalettePlaytest {
         });
     }
 
-    private static boolean savedOutline(NativeImage image, int top, int swatches) {
-        int right = 6 + 18 * Math.min(9, swatches + 1) - 1;
-        for (int x = 6; x <= right; x++) {
+    private static boolean savedOutline(NativeImage image, int top, int right) {
+        for (int x = 5; x <= right; x++) {
             if (!BrushPlaytest.mint(image, x, top) || !BrushPlaytest.mint(image, x, top + 17)) return false;
         }
         for (int y = top + 1; y < top + 17; y++) {
-            if (!BrushPlaytest.mint(image, 6, y) || !BrushPlaytest.mint(image, right, y)) return false;
+            if (!BrushPlaytest.mint(image, 5, y) || !BrushPlaytest.mint(image, right, y)) return false;
         }
-        return true;
+        return !BrushPlaytest.mint(image, right + 1, top);
     }
 
     private static boolean fullSavedOutline(NativeImage image, int row, int swatches) {
-        return BrushPlaytest.subpage(image) && savedOutline(image, allSavedRowY(row) - 9, swatches);
+        int right = 4 + 18 * Math.min(9, swatches + 1);
+        return BrushPlaytest.subpage(image) && BrushPlaytest.paintbrushHeader(image)
+                && savedOutline(image, allSavedRowY(row) - 9, right);
+    }
+
+    private static boolean rightSavedPattern(NativeImage image, int row, String pattern) {
+        int left = 6 + 18 * BrushPlaytest.PATTERNS.indexOf(pattern);
+        int top = savedRowTop(row);
+        for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+            if (sidebarPixel(image, 155 + x, top + 1 + y) != sidebarPixel(image, left + x, 43 + y))
+                return false;
+        }
+        return !BrushPlaytest.gray(image, 155, top + 1, 0x20);
     }
 
     private void unchangedPreview() {
@@ -1374,7 +1385,7 @@ final class PalettePlaytest {
         int center = allSavedRowY(0);
         int red = 0;
         for (int y = center - 7; y <= center + 7; y++) {
-            for (int x = 7; x < 23; x++) {
+            for (int x = 6; x < 22; x++) {
                 if (sidebarPixel(image, x, y) == 0xff9898) red++;
             }
         }
@@ -1420,7 +1431,7 @@ final class PalettePlaytest {
         openPalettes();
         test.frame("palette-list-twelve", image -> {
             if (!BrushPlaytest.subpage(image)) return false;
-            for (int row = 0; row < 12; row++) if (!savedRowInk(image, row, 7, 23)) return false;
+            for (int row = 0; row < 12; row++) if (!savedRowInk(image, row, 6, 22)) return false;
             return true;
         });
         unchangedPreview();
@@ -1577,7 +1588,7 @@ final class PalettePlaytest {
         var copy = new BrushPreview[1];
         test.swatch("open the third slot on the restored comparison", 2);
         test.frame("palette-saved-pencil-swatch", image -> BrushPlaytest.subpage(image)
-                && BrushPlaytest.mint(image, 37, 50) && BrushPlaytest.mint(image, 42, 56));
+                && BrushPlaytest.mint(image, 36, 50) && BrushPlaytest.mint(image, 41, 56));
         replaceFromMap(2, false);
         test.back("return home after editing the locked palette");
         test.client("the locked pencil edited a copy and kept the original locks", mc -> {
@@ -1612,7 +1623,7 @@ final class PalettePlaytest {
     private static boolean automaticRow(NativeImage image, int pins) {
         if (!BrushPlaytest.home(image)) return false;
         for (int slot = 0; slot < 9; slot++) {
-            int left = 7 + 18 * slot;
+            int left = 6 + 18 * slot;
             boolean pinned = (pins & 1 << slot) != 0;
             int ink = 0;
             for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
@@ -1631,7 +1642,7 @@ final class PalettePlaytest {
     }
 
     private static boolean stopMatchesWorking(NativeImage image, int slot) {
-        int left = 7 + 18 * slot;
+        int left = 6 + 18 * slot;
         for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++)
             if (sidebarPixel(image, left + x, 93 + y) != sidebarPixel(image, left + x, 111 + y)) return false;
         return true;
@@ -2054,7 +2065,7 @@ final class PalettePlaytest {
     }
 
     private static boolean patchesNoiseFrame(NativeImage image, boolean enabled) {
-        if (!BrushPlaytest.home(image) || !BrushPlaytest.mint(image, 24, 51)) return false;
+        if (!BrushPlaytest.home(image) || !BrushPlaytest.mint(image, 23, 51)) return false;
         int ink = 0;
         for (int y = 28; y < 36; y++) for (int x = 123; x < 131; x++) {
             if (enabled ? BrushPlaytest.mint(image, x, y) : BrushPlaytest.gray(image, x, y, 0xf5)) ink++;
@@ -2231,20 +2242,25 @@ final class PalettePlaytest {
         if (!BrushPlaytest.home(image)) return false;
         for (int row = 0; row < 4; row++) {
             int top = savedRowTop(row);
-            if ((row == selected) != savedOutline(image, top, 5)) return false;
-            boolean pattern = false;
-            for (int y = top + 1; y < top + 17; y++) {
-                for (int x = 97; x < 113; x++) pattern |= sidebarPixel(image, x, y) != 0x202020;
+            boolean over = row == hovered;
+            if (row == selected) {
+                if (!savedOutline(image, top, over ? 135 : 171)) return false;
+            } else if (BrushPlaytest.mint(image, 5, top + 9)) return false;
+            if (BrushPlaytest.gray(image, 6, top + 9, 0x20)
+                    || !BrushPlaytest.gray(image, 96, top + 9, 0x20)) return false;
+            if (!over) {
+                if (!rightSavedPattern(image, row, "blend") || !BrushPlaytest.gray(image, 136, top + 9, 0x20))
+                    return false;
+                continue;
             }
-            if (!pattern || !BrushPlaytest.gray(image, 114, top + 1, 0x20)) return false;
-            for (int left : List.of(132, 150)) {
-                int buttonFace = row == hovered ? 0x393939 : 0x202020;
+            for (int left : List.of(136, 154)) {
+                int buttonFace = 0x393939;
                 if (sidebarPixel(image, left, top) != buttonFace
                         || sidebarPixel(image, left + 17, top + 17) != buttonFace) return false;
                 boolean ink = false;
                 for (int y = top + 1; y < top + 17; y++)
                     for (int x = left; x < left + 18; x++) ink |= sidebarPixel(image, x, y) != buttonFace;
-                if (ink != (row == hovered)) return false;
+                if (!ink) return false;
             }
         }
         int text = 0;
@@ -2344,7 +2360,7 @@ final class PalettePlaytest {
         saveCurrent(locks);
         test.frame("palette-saved-four-and-all", image -> savedRowsFrame(image, 0, -1) && savedStar(image, 0xffd36a));
         openPalettes();
-        test.frame("palette-saved-all-five", image -> fullSavedOutline(image, 0, 5) && savedRowInk(image, 4, 7, 23));
+        test.frame("palette-saved-all-five", image -> fullSavedOutline(image, 0, 5) && savedRowInk(image, 4, 6, 22));
         test.back("return from All saved to the four-entry sidebar");
         var draft = new BrushPreview[1];
         test.editPalette();
@@ -2444,7 +2460,7 @@ final class PalettePlaytest {
     private void saveSnapshot(List<BrushPreview> shelf, String name) {
         saveCurrent(shelf);
         test.frame("palette-snapshot-" + name, image -> BrushPlaytest.home(image) && savedStar(image, 0xffd36a)
-                && savedOutline(image, savedRowTop(0), preview.settings().paletteStrip().size()));
+                && savedOutline(image, savedRowTop(0), 171));
     }
 
     private void loadSnapshot(List<BrushPreview> shelf, int row, boolean pinned) {
@@ -2618,7 +2634,7 @@ final class PalettePlaytest {
         });
         openPalettes();
         test.frame("palette-saved-pin-identity", image -> fullSavedOutline(image, 0, 5)
-                && !BrushPlaytest.mint(image, 6, allSavedRowY(1)));
+                && !BrushPlaytest.mint(image, 5, allSavedRowY(1)));
         clickAllSaved("load the restored snapshot with the interior pin", 1);
         revision("the restored row matches the live treatment but changes its pin controls", next -> samePreview(preview, next));
         test.client("the loaded row has the exact alternate pin mask", mc -> {
@@ -2626,8 +2642,8 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-saved-pin-identity-loaded", image -> BrushPlaytest.home(image)
-                && savedOutline(image, savedRowTop(1), 5)
-                && !BrushPlaytest.mint(image, 6, savedRowY(0)));
+                && savedOutline(image, savedRowTop(1), 171)
+                && !BrushPlaytest.mint(image, 5, savedRowY(0)));
     }
 
     private void verifySavedEntries(List<BrushPreset> entries, boolean allSaved, String action) {
@@ -2659,35 +2675,49 @@ final class PalettePlaytest {
     }
 
     private void inspectLongSavedRow(List<BrushPreview> entries) {
-        int[] seventh = new int[16];
         var six = new BrushPreview[1];
         test.client("record the current six-swatch draft", mc -> {
             six[0] = preview;
             return true;
         });
         appendMaterial(6, "minecraft:red_wool");
+        appendMaterial(7, "minecraft:yellow_wool");
+        appendMaterial(8, "minecraft:blue_wool");
         saveCurrent(entries);
-        test.client("move the pointer off the long saved palette", mc -> {
+        test.client("move the pointer off the full saved palette", mc -> {
             PlaytestInput.move(mc, 300, 150);
             return true;
         });
-        test.frame("palette-long-saved-idle", image -> {
-            if (!BrushPlaytest.home(image) || !savedOutline(image, savedRowTop(0), 7)
-                    || BrushPlaytest.gray(image, 140, savedRowY(0), 0x20)) return false;
-            for (int x = 0; x < seventh.length; x++) seventh[x] = sidebarPixel(image, 115 + x, savedRowY(0));
-            return true;
-        });
-        hoverSavedRow("reveal actions where the long row's pattern was", 0, 123);
+        test.frame("palette-long-saved-idle", image -> BrushPlaytest.home(image)
+                && savedOutline(image, savedRowTop(0), 171) && rightSavedPattern(image, 0, "vertical")
+                && packedSavedSwatches(image, 9) && BrushPlaytest.gray(image, 150, savedRowY(0), 0x20));
+        hoverSavedRow("show actions over the last saved swatch and right-aligned pattern", 0, 123);
         test.frame("palette-long-saved-hover", image -> {
             int y = savedRowTop(0) + 1;
-            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 133, y, 0x39)
-                    || !BrushPlaytest.gray(image, 151, y, 0x39)) return false;
-            for (int x = 0; x < seventh.length; x++) if (seventh[x] != sidebarPixel(image, 115 + x, savedRowY(0))) return false;
-            return true;
+            return BrushPlaytest.home(image) && savedOutline(image, savedRowTop(0), 135)
+                    && packedSavedSwatches(image, 8) && BrushPlaytest.gray(image, 137, y, 0x39)
+                    && BrushPlaytest.gray(image, 155, y, 0x39);
         });
         deleteSavedRow(entries, 0);
-        test.removeSwatch("remove the seventh swatch from the unsaved working copy", 6);
-        revision("the working draft returns to its original six-swatch treatment", next -> samePreview(six[0], next));
+        for (int slot = 8; slot >= 6; slot--) {
+            int removed = slot;
+            test.removeSwatch("remove the added swatch at slot " + removed, removed);
+            revision("remove the last appended swatch from the working copy", next -> {
+                var remaining = preview.settings().paletteStrip().subList(0, removed);
+                require(next.settings().equals(preview.settings().withColors(remaining)), "Removing an appended swatch changed other colors");
+                if (removed == 6) samePreview(six[0], next);
+            });
+        }
+    }
+
+    private static boolean packedSavedSwatches(NativeImage image, int visible) {
+        for (int slot = 0; slot < visible; slot++) {
+            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
+                if (sidebarPixel(image, 6 + 16 * slot + x, savedRowTop(0) + 1 + y)
+                        != sidebarPixel(image, 6 + 18 * slot + x, 111 + y)) return false;
+            }
+        }
+        return true;
     }
 
     private void shorterSavedRow() {
@@ -3152,7 +3182,7 @@ final class PalettePlaytest {
             int opaque = 0, tinted = 0, transparent = 0, holes = 0;
             for (int i = 0; i < leaf.length; i++) {
                 int x = i % side, y = i / side;
-                int rgb = PlaytestFrame.pixel(image, 2 * (7 + x) + 1, 2 * (111 + y) + 1) & 0xffffff;
+                int rgb = PlaytestFrame.pixel(image, 2 * (6 + x) + 1, 2 * (111 + y) + 1) & 0xffffff;
                 boolean green = (rgb >> 8 & 255) > Math.max(rgb >> 16 & 255, rgb & 255);
                 if (leaf[i]) {
                     opaque++;
@@ -3415,7 +3445,7 @@ final class PalettePlaytest {
                 }
                 even |= span % 2 == 0;
                 for (int i = first; i <= last; i++) {
-                    int x = search ? 6 + 18 * (i - start) : 89 - 9 * span + 18 * (i - first);
+                    int x = search ? 5 + 18 * (i - start) : 89 - 9 * span + 18 * (i - first);
                     if ((search ? editor.searchResult(i) : editor.colorBlock(i)) == null) {
                         require(search, "Gap between hue tiles at " + i);
                         continue;

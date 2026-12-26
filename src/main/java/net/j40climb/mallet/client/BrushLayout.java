@@ -10,6 +10,7 @@ final class BrushLayout {
     static final int EDGE = 6, WIDTH = 178, MIN_HEIGHT = 360, FOOTER = 48, PAGER = FOOTER + 20;
 
     static final int TILE = 18, SPRITE = TILE - 2, GRID_WIDTH = TILE * BrushSettings.MAX_MIX;
+    static final int GRID_LEFT = EDGE - (TILE - SPRITE) / 2;
     static final int PATTERN_HEADER = 23, PATTERN_TOP = 42, PALETTE_HEADER = 68;
     static final int STOPS_TOP = 92, WORKING_TOP = STOPS_TOP + TILE;
     static final int SAVED_HEADER = 141, SAVED_TOP = SAVED_HEADER + TILE + 1, ALL_SAVED_TOP = 46;
@@ -25,7 +26,7 @@ final class BrushLayout {
     }
 
     static Square cell(int index, int top) {
-        return new Square(EDGE + index * TILE, top);
+        return new Square(GRID_LEFT + index * TILE, top);
     }
 
     static Square command(int header, int fromRight) {
@@ -34,6 +35,12 @@ final class BrushLayout {
 
     static int savedWidth(int count) {
         return Math.min(count + 1, BrushSettings.MAX_MIX) * TILE;
+    }
+
+    // Recent entries are a single click target. Close the gaps only when all nine
+    // swatches need to fit beside the right-aligned pattern.
+    static int savedPitch(int count, boolean recent) {
+        return recent && count == BrushSettings.MAX_MIX ? SPRITE : TILE;
     }
 
     private BrushLayout() {}

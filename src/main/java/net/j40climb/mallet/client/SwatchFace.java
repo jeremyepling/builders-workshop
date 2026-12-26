@@ -195,9 +195,13 @@ final class SwatchFace implements Pigments.Faces {
 
     /** All sidebar strips share the same grid, including inactive and saved treatments. */
     void drawStrip(GuiGraphicsExtractor g, List<String> colors, int centerY, Overlay overlay) {
+        drawStrip(g, colors, centerY, BrushLayout.TILE, overlay);
+    }
+
+    void drawStrip(GuiGraphicsExtractor g, List<String> colors, int centerY, int pitch, Overlay overlay) {
         int top = centerY - BrushLayout.TILE / 2;
         for (int i = 0; i < colors.size(); i++) {
-            var cell = BrushLayout.cell(i, top);
+            var cell = new BrushLayout.Square(BrushLayout.GRID_LEFT + i * pitch, top);
             String id = colors.get(i);
             boolean available = WorkshopStates.validSwatch(id);
             if (available) draw(g, id, cell.iconX(), cell.iconY(), BrushLayout.SPRITE);

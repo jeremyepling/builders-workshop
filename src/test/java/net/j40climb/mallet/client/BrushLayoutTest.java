@@ -34,7 +34,8 @@ class BrushLayoutTest {
         for (int top : List.of(BrushLayout.PATTERN_TOP, BrushLayout.STOPS_TOP, BrushLayout.WORKING_TOP, BrushLayout.PALETTE_HEADER,
                 BrushLayout.SAVED_TOP, BrushLayout.ALL_SAVED_TOP)) {
             var tile = BrushLayout.cell(0, top);
-            assertEquals(BrushLayout.EDGE, tile.x());
+            assertEquals(BrushLayout.EDGE, tile.iconX());
+            assertEquals(BrushLayout.EDGE - 1, tile.x());
             for (int i = 0; i < BrushSettings.MAX_MIX; i++) {
                 assertEquals(BrushLayout.cell(i, top), tile);
                 assertEquals(tile.x() + 9, tile.centerX());
@@ -45,13 +46,26 @@ class BrushLayoutTest {
                 assertFalse(tile.contains(tile.x(), top + 18));
                 tile = tile.next();
             }
-            assertEquals(BrushLayout.EDGE + BrushLayout.GRID_WIDTH, tile.x());
+            assertEquals(BrushLayout.GRID_LEFT + BrushLayout.GRID_WIDTH, tile.x());
         }
         for (int count = 1; count <= BrushSettings.MAX_MIX; count++) {
             assertEquals(Math.min(count + 1, 9) * BrushLayout.TILE, BrushLayout.savedWidth(count));
         }
         assertTrue(BrushLayout.ALL_SAVED_TOP + net.j40climb.mallet.BrushMemory.MAX_MIXES * BrushLayout.TILE
                 <= BrushLayout.MIN_HEIGHT - BrushLayout.FOOTER);
+    }
+
+    @Test
+    void recentRowsFitAllNineSpritesBeforeTheRightHandPattern() {
+        var pattern = BrushLayout.command(BrushLayout.SAVED_TOP, 0);
+        assertEquals(BrushLayout.WIDTH - BrushLayout.EDGE, pattern.x() + BrushLayout.TILE);
+        for (int count = 1; count <= BrushSettings.MAX_MIX; count++) {
+            int pitch = BrushLayout.savedPitch(count, true);
+            assertEquals(BrushLayout.TILE, BrushLayout.savedPitch(count, false));
+            assertEquals(count == 9 ? 16 : 18, pitch);
+            int lastPixel = BrushLayout.EDGE + (count - 1) * pitch + BrushLayout.SPRITE - 1;
+            assertTrue(lastPixel < pattern.x());
+        }
     }
 
     @Test

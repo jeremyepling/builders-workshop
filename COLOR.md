@@ -72,7 +72,7 @@ In the brown column, vivid oranges tend toward the right and muted woods toward 
 
 ### Editor behavior
 
-`BrushLayout.Square` supplies the same 18×18 drawing and click bounds for patterns, swatches and square buttons. A 16×16 sprite leaves one pixel on every side for an outline. Rows start at the left edge of the content area, except for the centered hue cluster. Locked rows have no background. Hovering reveals Edit, Save and Remove on individually backed squares that can cover the end of a long row without moving its swatches.
+`BrushLayout.Square` supplies the same 18×18 drawing and click bounds for patterns, swatches and square buttons. A 16×16 sprite leaves one pixel on every side for an outline. Visible sprites start at the text edge. The outline extends one pixel into the margin. Hue clusters stay centered. In the sidebar, each Saved row is one target with swatches on the left and the pattern under the star on the right. Nine-swatch rows close the gaps between sprites to fit the pattern. Hovering reveals Edit and Remove over the right end without shifting the swatches. All saved keeps the pattern next to its swatches when it fits.
 
 The upper row shows `BrushPalette.locked` in the same nine positions as the swatches below. Each active, unpinned slot shows **A**. Unused positions are blank. Both rows share the pin mask in snapshots and saved presets. Choosing an upper slot regenerates the automatic positions. Right-clicking a stop removes its pin and regenerates from the remaining stops. Removing the last pin retains the displayed swatches. Right-clicking an A removes that slot and compacts both rows. Right-clicking a blank appends one automatic companion. Left-clicking a blank opens the picker before appending.
 

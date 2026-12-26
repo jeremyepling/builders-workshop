@@ -645,7 +645,7 @@ public final class BrushPlaytest {
         });
     }
 
-    static int cellCenter(int slot) { return BrushLayout.EDGE + BrushLayout.TILE * slot + BrushLayout.TILE / 2; }
+    static int cellCenter(int slot) { return BrushLayout.cell(slot, 0).centerX(); }
 
     void emptySwatch(String name, int slot) {
         click(name, cellCenter(slot), WORKING_Y);
@@ -900,12 +900,21 @@ public final class BrushPlaytest {
         // At full scale check every edge of the working strip for a selection frame.
         // In the narrow layout fractional scaling can round an edge into the adjacent pixel.
         if (image.getWidth() == 1280 && image.getHeight() == 720) {
-            for (int x = 6; x < 172; x++)
+            for (int x = 5; x < 172; x++)
                 if (!gray(image, x, 89, 0x20) || !gray(image, x, 130, 0x20)) return false;
             for (int y = 90; y < 130; y++)
-                if (!gray(image, 5, y, 0x20) || !gray(image, 168, y, 0x20)) return false;
+                if (!gray(image, 4, y, 0x20) || !gray(image, 168, y, 0x20)) return false;
         }
-        return panel(image) && gray(image, 5, 119, 0x20) && buttonFace(image, 155, 77);
+        return panel(image) && paintbrushHeader(image) && gray(image, 4, 119, 0x20) && buttonFace(image, 155, 77);
+    }
+
+    static boolean paintbrushHeader(NativeImage image) {
+        int ink = 0;
+        for (int y = 8; y < 16; y++) {
+            for (int x = 6; x < 72; x++) if (gray(image, x, y, 0xf5)) ink++;
+            for (int x = 75; x < 111; x++) if (!gray(image, x, y, 0x20)) return false;
+        }
+        return ink > 20;
     }
 
     static boolean subpage(NativeImage image) {
@@ -924,8 +933,8 @@ public final class BrushPlaytest {
 
     static boolean automaticEditor(NativeImage image) {
         // Sample logical pixel centers so either gutter remains distinguishable at narrow width.
-        return subpage(image) && color(image, 5.5, 56.5, 0x20, 0x20, 0x20)
-                && color(image, 6.5, 56.5, 0x8d, 0xe3, 0xcc);
+        return subpage(image) && color(image, 4.5, 56.5, 0x20, 0x20, 0x20)
+                && color(image, 5.5, 56.5, 0x8d, 0xe3, 0xcc);
     }
 
     private static boolean materials(NativeImage image) {

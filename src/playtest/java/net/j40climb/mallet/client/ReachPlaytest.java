@@ -1015,10 +1015,10 @@ final class ReachPlaytest {
     }
 
     private static boolean matchesEditedFace(NativeImage image, int[] face, boolean pinned) {
-        if (!BrushPlaytest.subpage(image) || !BrushPlaytest.mint(image, 6, 56)) return false;
+        if (!BrushPlaytest.subpage(image) || !BrushPlaytest.mint(image, 5, 56)) return false;
         // The first unpinned editor swatch displays all 16×16 texels at GUI scale two.
         for (int i = 0; i < face.length; i++) {
-            int x = 2 * (7 + i % 16) + 1, y = 2 * (48 + i / 16) + 1;
+            int x = 2 * (6 + i % 16) + 1, y = 2 * (48 + i / 16) + 1;
             if (pinned && i % 16 >= 9 && i / 16 < 7) continue; // The sampled pin badge covers these texels.
             if ((PlaytestFrame.pixel(image, x, y) & 0xffffff) != (face[i] & 0xffffff)) return false;
         }

@@ -426,31 +426,32 @@ final class BrushScreen extends Screen {
     private void savedRow(GuiGraphicsExtractor g, BrushPreset saved, int top, boolean selected, boolean recent) {
         var colors = saved.settings().paletteStrip();
         var pattern = BrushPattern.of(saved.settings().mode(), saved.settings().pattern());
-        int width = BrushLayout.savedWidth(colors.size());
-        boolean over = region(EDGE, top, BrushLayout.GRID_WIDTH, TILE, null);
+        int left = BrushLayout.GRID_LEFT;
+        int right = recent ? RIGHT : left + BrushLayout.GRID_WIDTH;
+        int pitch = BrushLayout.savedPitch(colors.size(), recent);
+        var edit = command(top, 1);
+        var remove = recent ? command(top, 0) : cell(BrushSettings.MAX_MIX - 1, top);
+        int end = recent ? right : left + BrushLayout.savedWidth(colors.size());
+        boolean over = region(left, top, right - left, TILE, null);
+        boolean actions = over || !recent && end <= remove.x();
+        int actionStart = recent ? edit.x() : remove.x();
+        int rowEnd = actions ? actionStart : right;
         boolean ready = awaiting == 0;
         boolean comparing = saved.equals(rows.selected());
-        var edit = cell(BrushSettings.MAX_MIX - 2, top);
-        var remove = edit.next();
-        // On long rows the actions cover the last tiles only while hovering.
-        boolean actions = over || !recent && width <= remove.x() - EDGE;
-        int slots = !actions ? BrushSettings.MAX_MIX : BrushSettings.MAX_MIX - (recent ? 2 : 1);
         String missing = WorkshopStates.unavailable(saved);
         Runnable choose = recent ? () -> compare(saved) : () -> preset("load", saved);
-        if (region(EDGE, top, slots * TILE, TILE, ready && missing == null ? choose : null))
+        if (region(left, top, rowEnd - left, TILE, ready && missing == null ? choose : null))
             tip = missing != null ? label("missing_mix", missing) : label(pattern.labelKey()) + " · "
                     + label(recent ? comparing ? "return_draft" : "try_palette" : "load_hint")
                     + "\n" + label("saved_noise", Long.toString(saved.settings().seed()));
 
-        int count = Math.min(colors.size(), slots);
-        swatches.drawStrip(g, colors.subList(0, count), top + TILE / 2, (i, id, tile, available) -> {
+        int count = Math.min(colors.size(), (rowEnd - left) / pitch);
+        swatches.drawStrip(g, colors.subList(0, count), top + TILE / 2, pitch, (i, id, tile, available) -> {
             if (!available) center(g, "?", tile.centerX(), tile.centerY() - 4, RED);
             else if (!recent && saved.controls() != null && saved.controls().pinned(i)) pinMark(g, tile);
         });
-        if (colors.size() < slots) {
-            var tile = cell(colors.size(), top);
-            pattern.draw(g, tile.iconX(), tile.iconY());
-        }
+        var patternTile = recent ? command(top, 0) : cell(colors.size(), top);
+        if (patternTile.x() + TILE <= rowEnd) pattern.draw(g, patternTile.iconX(), patternTile.iconY());
         if (actions) {
             if (recent) {
                 fillSquare(g, edit, FACE);
@@ -459,11 +460,11 @@ final class BrushScreen extends Screen {
                     openEditor(0);
                 })) tip = missing != null ? label("missing_mix", missing) : label("edit_palette");
             }
-            if (recent || width == BrushLayout.GRID_WIDTH) fillSquare(g, remove, FACE);
+            if (recent || end > remove.x()) fillSquare(g, remove, FACE);
             if (icon(g, remove, BrushIcon.CLOSE, ready ? () -> preset("delete_mix", saved) : null))
                 tip = label("delete_hint");
         }
-        if (selected) outline(g, EDGE, top, Math.min(width, slots * TILE), TILE, ACCENT);
+        if (selected) outline(g, left, top, Math.min(end, rowEnd) - left, TILE, ACCENT);
     }
 
     private void pinMark(GuiGraphicsExtractor g, Square tile) {
@@ -853,13 +854,7 @@ final class BrushScreen extends Screen {
     }
 
     private void headerTitle(GuiGraphicsExtractor g, int titleWidth) {
-        String title = preview.label();
-        String header = font.width(title) > titleWidth && title.endsWith(" blocks")
-                ? title.substring(0, title.length() - " blocks".length()) : title;
-        if (font.width(header) > titleWidth && title.contains(" · "))
-            header = title.substring(title.lastIndexOf(" · ") + 3);
-        text(g, fit(header, titleWidth), EDGE, 8, TEXT);
-        if (region(EDGE, 4, titleWidth, 16, null)) tip = title;
+        text(g, fit(label("title"), titleWidth), EDGE, 8, TEXT);
     }
 
     private int materialsButton(GuiGraphicsExtractor g, boolean header) {
