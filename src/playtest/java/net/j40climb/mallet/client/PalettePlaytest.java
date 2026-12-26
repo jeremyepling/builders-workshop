@@ -908,7 +908,7 @@ final class PalettePlaytest {
                 for (int col = 0; col < COLUMNS; col++) {
                     int group = row * COLUMNS + col;
                     String id = editor.atlasBlock(group);
-                    if (id == null || id.equals(editor.colorBase()) || editor.workingColors().contains(id) || isFalling(id))
+                    if (id == null || editor.workingColors().contains(id) || isFalling(id))
                         continue;
                     chosen[0] = id;
                     return PlaytestInput.click(editor, BrushPlaytest.atlasCenter(editor, group) * editor.scale(),
@@ -920,7 +920,8 @@ final class PalettePlaytest {
         test.client("the automatic palette retains the selected Base and highlights it", mc -> {
             var editor = (BrushScreen) screen(mc);
             if (editor.preview().id() == preview.id()) return false;
-            require(editor.editingAutomatic() && editor.editingSwatch() == 0 && chosen[0].equals(editor.workingColors().getFirst())
+            require(editor.editingAutomatic() && editor.editingSwatch() == 0 && editor.pinned(0)
+                    && chosen[0].equals(editor.workingColors().getFirst())
                     && chosen[0].equals(BrushPlaytest.selectedColor(editor)) && chosen[0].equals(editor.preview().settings().mix().getFirst()),
                     "Wrong Base after choosing " + chosen[0]);
             PlaytestInput.move(mc, 300, 150);
@@ -1556,14 +1557,28 @@ final class PalettePlaytest {
     }
 
     private void shufflePalette() {
+        var pins = new HashMap<Integer, String>();
+        test.client("record the explicit pins before shuffling automatic swatches", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            for (int i = 0; i < editor.workingColors().size(); i++)
+                if (editor.pinned(i)) pins.put(i, editor.workingColors().get(i));
+            require(PIN.equals(pins.get(1)), "Missing the interior pin before shuffling");
+            return true;
+        });
         test.click("shuffle only the working palette", SHUFFLE_X, SHUFFLE_Y);
-        revision("new colors keep the base, interior pin and placement seed", next -> {
-            var mix = next.settings().mix();
-            require(next.settings().equals(preview.settings().withMix(mix))
-                    && mix.getFirst().equals(preview.settings().mix().getFirst()) && PIN.equals(mix.get(1))
-                    && !mix.equals(preview.settings().mix()) && !next.blocks().equals(preview.blocks()),
-                    "Palette shuffle changed the layout or lost a pin: " + next.settings());
+        revision("shuffling changes automatic swatches while preserving the treatment and placement seed", next -> {
+            var colors = next.settings().paletteStrip();
+            var before = preview.settings().paletteStrip();
+            require(colors.size() == before.size() && next.settings().equals(preview.settings().withColors(colors))
+                    && !colors.equals(before) && !next.blocks().equals(preview.blocks()), "Wrong palette shuffle: " + next.settings());
+            pins.forEach((slot, id) -> require(id.equals(colors.get(slot)), "Palette shuffle moved pin " + slot + " " + id));
             verifyTerrain(next);
+        });
+        test.client("shuffling keeps exactly the previous pin positions", mc -> {
+            var editor = (BrushScreen) screen(mc);
+            for (int i = 0; i < editor.workingColors().size(); i++)
+                require(editor.pinned(i) == pins.containsKey(i), "Wrong pin status after shuffle at slot " + i);
+            return true;
         });
     }
 
@@ -1980,7 +1995,7 @@ final class PalettePlaytest {
         test.client("recover the separate draft controls on the same sidebar", mc -> {
             var editor = (BrushScreen) screen(mc);
             require(editor == sidebar[0] && editor.selectedLock() == -1 && editor.colorBase().equals(draftBase[0])
-                    && editor.paletteSize() == 5 && !editor.pinned(0) && editor.pinned(1)
+                    && editor.paletteSize() == 5 && editor.pinned(0) && editor.pinned(1)
                     && !editor.pinned(2) && !editor.pinned(3) && !editor.pinned(4), "Starring changed the independent draft controls");
             checkLocks(editor, locks);
             return true;
@@ -3681,8 +3696,9 @@ final class PalettePlaytest {
             });
             test.client("activate the exact clicked block and group", mc -> {
                 var editor = (BrushScreen) screen(mc);
-                require(chosen.equals(editor.colorBase()) && target == editor.activeColorGroup(),
-                        "Expected " + chosen + " in group " + target + ", got " + editor.colorBase());
+                require(editor.editingAutomatic() && editor.pinned(0) && chosen.equals(editor.workingColors().getFirst())
+                        && target == editor.activeColorGroup(),
+                        "Expected pinned " + chosen + " in group " + target + ", got " + editor.workingColors().getFirst());
                 return true;
             });
             capture(name);
@@ -4062,6 +4078,7 @@ final class PalettePlaytest {
                     "Wrong starting palette or live stock: " + preview.settings() + " " + preview.stock());
             return true;
         });
+        pinMaterial(0, start);
         pinMaterial(6, "minecraft:sand");
         pinMaterial(6, end);
         test.click("shuffle the supported Survival Gradient from inventory", SHUFFLE_X, SHUFFLE_Y);
