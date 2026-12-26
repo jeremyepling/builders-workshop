@@ -137,7 +137,7 @@ The HUD shows your controls, treatment, selected and affected blocks, plus costs
 
 The brush selects connected surfaces automatically. Exposed faces may touch at edges or corners on the clicked plane, even across materials or a roof boundary. Click another face to add its connected blocks without changing your palette. Click any purple block to remove the group that first added it.
 
-The first left-click samples the current build. **Paint** starts with the clicked material. On a mixed surface, **Texture** uses the five most common materials or fewer, with the clicked material winning ties. On a uniform surface it suggests related swatches when available. If you change blocks by hand, the next selection reads the new materials.
+The first left-click samples the current build. **Paint** starts with the clicked material. On a mixed surface, **Texture** uses the five most common materials or fewer, with the clicked material winning ties. On a uniform surface it suggests related swatches when available. The sampled block starts pinned in the first square. On a mixed wall this is the most common block. If you change blocks by hand, the next selection reads the new materials.
 
 Switching modes with the wheel keeps a separate draft for each mode during your stroke. Changing the pattern in the sidebar keeps the current colors. Cancelling discards the current selection. Click the padlock to keep the current palette, pattern, noise and pins together for this selection. Locks survive closing and reopening **J**. Applying or cancelling the selection clears them. Use **Saved palettes** to keep colors for another build.
 
@@ -151,11 +151,13 @@ Press **J** and hover over the eight **Pattern** icons for their names. Choose B
 
 The lower row shows the blocks that go on the wall. Click one to change just that swatch and pin it. Click any empty square in this row to add a pinned block at the end, up to nine blocks. Right-click a swatch to remove it. Later swatches and pins shift left. You always keep at least one block.
 
-Use the crossed arrows (**Shuffle palette**) to change the automatic blocks while keeping your pins and placement seed. The die (**Shuffle noise**) redistributes those blocks on the wall. For Solid, shuffling picks a different nearby block and the die disappears. A limited inventory or several pinned swatches can reduce the choices. Shadow and Runoff favor darker gradients. Ground also offers mossy tones.
+Use the crossed arrows (**Shuffle palette**) to change the automatic blocks while keeping your pins and placement seed. The checkerboard controls transparent blocks. A limited inventory or several pinned swatches can reduce the choices. All patterns use the same palette. For a pale stain under a window, try a darker first block and a lighter last block with Runoff.
+
+Under **Pattern**, click the dotted icon to turn Noise off. Patches becomes a few rounded shapes with continuous color bands. Click the die to change their number and position. Smooth Blend spreads the colors outward from one spot. Smooth Gradient and weather effects follow distance without speckles. Random always scatters the blocks and Solid always uses the first one. Hover over any icon for its name.
 
 In **Edit block**, the mint outline shows which slot you’re editing. Click another slot to switch. When editing a single swatch, click the selected swatch again to toggle its pin.
 
-Click the padlock below the swatches to add a comparison under **Locked**. Keep shuffling the working palette. Click a locked row to see that exact look again, then click it again or press **Undo** below the working palette to return to your draft. Changing a recalled look creates a working copy. Hover over a locked row to reveal the star, pencil and **×**. Click the star to save that exact palette, pattern, noise and pins on this brush. A gold star means it’s already saved. The pencil edits a working copy. **×** removes the comparison and leaves any saved copy intact. Scroll the list to see additional locks.
+Click the padlock next to **Locked** to keep the whole look for comparison. Keep shuffling the working palette. Click a locked row to see that exact look again, then click it again or use the back arrow beside the padlock to return to your draft. Changing a recalled look creates a working copy. Hover over a locked row to reveal the star, pencil and **×**. Click the star to save that exact palette, pattern, noise and pins on this brush. A gold star means it’s already saved. The pencil edits a working copy. **×** removes the comparison and leaves any saved copy intact. Scroll the list to see additional locks.
 
 Click the checkerboard beside **Palette** to turn on **Transparent blocks**. This includes glass, leaves and other see-through textures in matches. It starts off and remembers your choice across restarts. Changing it refreshes an unlocked preview. Survival suggestions also exclude Creative-only items such as reinforced deepslate.
 
@@ -169,7 +171,7 @@ For a stone wall, choose calcite and tuff in the upper row. Choose **Gradient** 
 
 The editor compares the visible faces of all supported blocks of the starting shape. Stripped logs, wood, leaves, ores, glass, lights, workstations and glazed terracotta can all appear when their colors fit. Shuffle can switch between blocks with the same color. Gravel, sand, red sand and concrete powder need support underneath. Automatic suggestions skip them if any selected cell lacks support. You can still place them manually where the final arrangement supports them. Saved palettes keep the chosen blocks.
 
-The curved **Undo** arrow below the swatches steps back one preview. **Reset** beside **Apply** restores the colors, pattern and settings you opened the editor with. Click the curved arrow to undo a reset. Both leave the wall and saved settings alone. **Apply** commits the current preview.
+Each header has its own **Undo**. Pattern restores the previous pattern, Noise setting and layout. Palette restores the previous blocks and pins. **Reset** beside **Apply** restores the look you opened the editor with. After Reset or Load, use either Undo to bring back just that part of your work. **Apply** commits the preview.
 
 The browser compares visible textures in your current resource pack before world lighting. Leaf and shape colors are estimates. Click a block to see it on the wall. Only **Apply** changes the world.
 
@@ -179,7 +181,7 @@ See [palette exclusions](palette-exclusions.md) for blocks the picker omits and 
 - Solid uses the first swatch. Random scatters colors block by block. Patches gives the first swatch the most space. Gradient follows the order of the palette from top to bottom.
 - Ground starts at the lowest selected block in each wall column, even on floating walls. On roofs it starts at the eaves. Shadow extends down from overhangs. Runoff draws streaks below ledges and across the entire sill of a framed opening. Empty windows, glass, panes and scaffolding stay intact. Streaks vary in length.
 - Open **Saved palettes** at the top of the sidebar. Each brush holds up to 12 palettes shared across modes. Scroll through five rows at a time, newest first. **Save palette** keeps the same details as a lock, including the pattern, noise, base color, pins and shuffle settings. The same blocks can have several saved looks. Each row shows the saved pins and pattern. Hover over the pattern to check the noise seed.
-- Click a row to select it. **Load palette** restores the whole look on the current selection. Use **Undo** to return to the previous preview. Older saves use the settings they recorded and start without pins.
+- Click a row to select it. **Load palette** restores the whole look on the current selection. Use the two Undo buttons independently to restore the previous pattern or palette. Older saves use the settings they recorded and start without pins.
 - **Delete palette** asks for confirmation and leaves the preview and locks alone. A question mark marks an unavailable block.
 - **Sample** on the wheel recalls a roof’s last treatment or suggests a mix from the targeted block.
 

@@ -1610,7 +1610,11 @@ final class PalettePlaytest {
     }
 
     private static int lockRowY(int row) {
-        return BrushLayout.LOCKS_TOP + BrushLayout.ROW_STEP * row + BrushLayout.ROW_HEIGHT / 2;
+        return lockRowTop(row) + BrushLayout.ROW_HEIGHT / 2;
+    }
+
+    private static int lockRowTop(int row) {
+        return BrushLayout.LOCKS_TOP + BrushLayout.ROW_STEP * row;
     }
 
     private static boolean automaticRow(NativeImage image, int pins) {
@@ -2014,7 +2018,7 @@ final class PalettePlaytest {
     private static boolean lockedButtons(NativeImage image, int hovered) {
         if (!BrushPlaytest.home(image)) return false;
         for (int row = 0; row < 3; row++) {
-            int top = 180 + 22 * row;
+            int top = lockRowTop(row);
             int background = 0x202020;
             if (row == 1) {
                 for (int x = 5; x <= 168; x++) {
@@ -2079,8 +2083,9 @@ final class PalettePlaytest {
         test.client("receive the first lock's preset on the brush", mc ->
                 BrushMemory.entries(mc.player.getMainHandItem()).equals(List.of(expected[0])));
         test.frame("palette-locked-actions-starred", image -> {
-            if (!BrushPlaytest.gray(image, 114, 181, 0x39)) return false;
-            for (int y = 181; y < 199; y++) for (int x = 114; x < 132; x++)
+            int top = lockRowTop(0) + 1;
+            if (!BrushPlaytest.gray(image, 114, top, 0x39)) return false;
+            for (int y = top; y < top + 18; y++) for (int x = 114; x < 132; x++)
                 if (sidebarPixel(image, x, y) == 0xffd36a) return true;
             return false;
         });
@@ -2177,14 +2182,14 @@ final class PalettePlaytest {
             return true;
         });
         reopenComparison(locks, -1);
-        test.frame("palette-locked", image -> BrushPlaytest.home(image) && BrushPlaytest.gray(image, 5, 190, 0x20)
-                && BrushPlaytest.gray(image, 5, 212, 0x20) && BrushPlaytest.gray(image, 5, 234, 0x20));
+        test.frame("palette-locked", image -> BrushPlaytest.home(image) && BrushPlaytest.gray(image, 5, lockRowY(0), 0x20)
+                && BrushPlaytest.gray(image, 5, lockRowY(1), 0x20) && BrushPlaytest.gray(image, 5, lockRowY(2), 0x20));
         compare(locks, 0);
-        test.frame("palette-locked-first", image -> BrushPlaytest.home(image) && BrushPlaytest.mint(image, 5, 190)
-                && BrushPlaytest.gray(image, 5, 212, 0x20) && BrushPlaytest.gray(image, 5, 234, 0x20));
+        test.frame("palette-locked-first", image -> BrushPlaytest.home(image) && BrushPlaytest.mint(image, 5, lockRowY(0))
+                && BrushPlaytest.gray(image, 5, lockRowY(1), 0x20) && BrushPlaytest.gray(image, 5, lockRowY(2), 0x20));
         compare(locks, 1);
-        test.frame("palette-locked-selected", image -> BrushPlaytest.home(image) && BrushPlaytest.mint(image, 5, 212)
-                && BrushPlaytest.gray(image, 5, 190, 0x20) && BrushPlaytest.gray(image, 5, 234, 0x20));
+        test.frame("palette-locked-selected", image -> BrushPlaytest.home(image) && BrushPlaytest.mint(image, 5, lockRowY(1))
+                && BrushPlaytest.gray(image, 5, lockRowY(0), 0x20) && BrushPlaytest.gray(image, 5, lockRowY(2), 0x20));
         reopenComparison(locks, 1);
         var sidebar = new BrushScreen[1];
         starLockedPalette(locks, firstControls, sidebar);
@@ -2226,7 +2231,7 @@ final class PalettePlaytest {
         });
         test.cancelPreview("cancel the selection with both locks still active");
         test.openEditor();
-        test.client("selecting the very same wall again starts without locks or pins", mc -> {
+        test.client("selecting the same wall again does not restore the old locks or interior pin", mc -> {
             var editor = (BrushScreen) screen(mc);
             require(editor.preview().id() > preview.id() && editor.preview().source().equals(preview.source())
                     && WorkshopTarget.selectedCount() == CELLS && editor.lockedCount() == 0
@@ -2399,16 +2404,17 @@ final class PalettePlaytest {
             return true;
         });
         test.frame("palette-long-lock-idle", image -> {
-            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 114, 203, 0x20)
-                    || BrushPlaytest.gray(image, 122, 212, 0x20)) return false;
-            for (int x = 0; x < sixth.length; x++) sixth[x] = sidebarPixel(image, 97 + x, 212);
+            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 114, lockRowTop(1) + 1, 0x20)
+                    || BrushPlaytest.gray(image, 122, lockRowY(1), 0x20)) return false;
+            for (int x = 0; x < sixth.length; x++) sixth[x] = sidebarPixel(image, 97 + x, lockRowY(1));
             return true;
         });
         hoverLockedRow("reveal the long row's actions over its pattern", 1, 168);
         test.frame("palette-long-lock-hover", image -> {
-            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 114, 203, 0x39)
-                    || !BrushPlaytest.gray(image, 150, 203, 0x39)) return false;
-            for (int x = 0; x < sixth.length; x++) if (sixth[x] != sidebarPixel(image, 97 + x, 212)) return false;
+            int top = lockRowTop(1) + 1;
+            if (!BrushPlaytest.home(image) || !BrushPlaytest.gray(image, 114, top, 0x39)
+                    || !BrushPlaytest.gray(image, 150, top, 0x39)) return false;
+            for (int x = 0; x < sixth.length; x++) if (sixth[x] != sidebarPixel(image, 97 + x, lockRowY(1))) return false;
             return true;
         });
         hoverLockedRow("hover the temporary lock's remove action", 1, BrushPlaytest.cellCenter(8));
@@ -2447,7 +2453,7 @@ final class PalettePlaytest {
         });
         confirmAppend(5, pin);
         // A new editor or history restore here would discard the stale sixth pin.
-        test.frame("palette-sixth-pinned", image -> BrushPlaytest.home(image) && BrushPlaytest.gray(image, 5, 190, 0x20)
+        test.frame("palette-sixth-pinned", image -> BrushPlaytest.home(image) && BrushPlaytest.gray(image, 5, lockRowY(0), 0x20)
                 && stopMatchesWorking(image, 5));
         test.client("the same editor still has six swatches and a pinned sixth", mc -> {
             var editor = (BrushScreen) screen(mc);
